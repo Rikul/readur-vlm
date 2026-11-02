@@ -82,7 +82,7 @@ rand = "0.9"
 default = ["ocr", "s3"]
 ocr = ["tesseract", "image", "imageproc", "raw-cpuid", "kamadak-exif"]
 s3 = ["aws-config", "aws-sdk-s3", "aws-credential-types", "aws-types", "aws-smithy-http-client", "aws-smithy-runtime-api"]
-test-utils = ["testcontainers", "testcontainers-modules"]
+test-utils = ["testcontainers", "testcontainers-modules", "libc"]
 stress-testing = ["test-utils"]
 
 [dev-dependencies]
