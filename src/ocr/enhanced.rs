@@ -195,9 +195,6 @@ impl EnhancedOcrService {
 
         let (text, confidence) = ocr_result;
 
-        // Sanitize null bytes to prevent PostgreSQL errors
-        let text = Self::remove_null_bytes(&text);
-
         let processing_time = start_time.elapsed().as_millis() as u64;
         let word_count = text.split_whitespace().count();
         
@@ -1005,9 +1002,6 @@ impl EnhancedOcrService {
                 if self.is_text_extraction_quality_sufficient(&text, word_count, file_size) {
                     info!("PDF text extraction successful for '{}' using quick method", file_path);
 
-                    // Sanitize null bytes to prevent PostgreSQL errors
-                    let text = Self::remove_null_bytes(&text);
-
                     return Ok(OcrResult {
                         text,
                         confidence: 95.0,
@@ -1201,9 +1195,6 @@ impl EnhancedOcrService {
         
         info!("OCR extraction completed for '{}': {} words in {}ms",
               file_path, word_count, processing_time);
-
-        // Sanitize null bytes to prevent PostgreSQL errors
-        let ocr_text_result = Self::remove_null_bytes(&ocr_text_result);
 
         Ok(OcrResult {
             text: ocr_text_result,
@@ -1481,7 +1472,7 @@ impl EnhancedOcrService {
               successful_pages, total_words, avg_confidence);
 
         Ok(OcrResult {
-            text: Self::remove_null_bytes(&all_text),
+            text: all_text,
             confidence: avg_confidence,
             processing_time_ms: processing_time,
             word_count: total_words,
@@ -1640,10 +1631,8 @@ impl EnhancedOcrService {
                     ));
                 }
                 
-                let text = tokio::fs::read_to_string(&resolved_path).await?;
-                
-                // Only remove null bytes - preserve all original formatting
-                let cleaned_text = Self::remove_null_bytes(&text);
+                // U+0000 is stripped where the text is bound for PostgreSQL (db::sanitize)
+                let cleaned_text = tokio::fs::read_to_string(&resolved_path).await?;
                 
                 // Limit text content size in memory
                 const MAX_TEXT_CONTENT_SIZE: usize = 10 * 1024 * 1024; // 10MB of text content
