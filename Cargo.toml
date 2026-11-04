@@ -73,6 +73,7 @@ sha2 = "0.10"
 utoipa-swagger-ui = { version = "9", features = ["axum"] }
 testcontainers = { version = "0.26", optional = true }
 testcontainers-modules = { version = "0.14", features = ["postgres"], optional = true }
+libc = "0.2"
 # Office document support - now using XML extraction only
 zip = "8"             # Still needed for other archive handling
 rand = "0.9"
