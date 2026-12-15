@@ -4,7 +4,6 @@ use axum::{
     Router,
 };
 use std::sync::Arc;
-use tower_http::services::{ServeDir, ServeFile};
 use tracing::{info, error, warn};
 use anyhow;
 use sqlx::Column;
@@ -570,12 +569,7 @@ async fn main() -> anyhow::Result<()> {
     // Create the router with the updated state
     let mut app = readur::routes::api_router()
         .merge(readur::swagger::create_swagger_router())
-        .fallback_service(
-            ServeDir::new(&static_dir)
-                .precompressed_gzip()
-                .precompressed_br()
-                .fallback(ServeFile::new(&index_file))
-        )
+        .fallback_service(readur::routes::spa::spa_fallback(static_dir, index_file))
         .layer(DefaultBodyLimit::max(config.max_file_size_mb as usize * 1024 * 1024))
         .layer(readur::http_security::cors_layer(&config))
         .with_state(web_state.clone());
