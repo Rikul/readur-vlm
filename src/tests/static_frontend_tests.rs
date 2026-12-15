@@ -10,9 +10,12 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
     response::Response,
+    routing::get,
+    Router,
 };
 use tower::ServiceExt;
 
+use crate::routes::normalize_trailing_slashes;
 use crate::routes::spa::{is_api_path, spa_fallback};
 
 /// Call a service once and report its status, content type and body.
@@ -41,11 +44,9 @@ where
     )
 }
 
-/// A two-file frontend on disk, plus the fallback service serving it.
-fn frontend() -> (
-    tempfile::TempDir,
-    impl tower::Service<Request<Body>, Response = Response, Error = Infallible> + Clone,
-) {
+/// A two-file frontend on disk. The returned directory has to stay alive for as
+/// long as the service reading from it.
+fn frontend() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
         dir.path().join("index.html"),
@@ -54,9 +55,9 @@ fn frontend() -> (
     .unwrap();
     std::fs::write(dir.path().join("app.js"), "console.log('hi')").unwrap();
 
-    let root: PathBuf = dir.path().to_path_buf();
-    let service = spa_fallback(root.clone(), root.join("index.html"));
-    (dir, service)
+    let root = dir.path().to_path_buf();
+    let index = root.join("index.html");
+    (dir, root, index)
 }
 
 #[test]
@@ -85,7 +86,8 @@ fn api_paths_are_recognised_by_prefix_and_nothing_else() {
 
 #[tokio::test]
 async fn unmatched_api_path_gets_a_json_404_rather_than_the_spa() {
-    let (_dir, service) = frontend();
+    let (_dir, root, index) = frontend();
+    let service = spa_fallback(root, index);
 
     for uri in ["/api/nonexistent", "/api/nonexistent/", "/api"] {
         let (status, content_type, body) = call(&service, uri).await;
@@ -109,7 +111,8 @@ async fn unmatched_api_path_gets_a_json_404_rather_than_the_spa() {
 
 #[tokio::test]
 async fn non_api_paths_still_get_the_frontend() {
-    let (_dir, service) = frontend();
+    let (_dir, root, index) = frontend();
+    let service = spa_fallback(root, index);
 
     // Client-side routes and the shell itself.
     for uri in ["/", "/dashboard/settings"] {
@@ -129,4 +132,60 @@ async fn non_api_paths_still_get_the_frontend() {
     let (status, _content_type, body) = call(&service, "/app.js").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, "console.log('hi')");
+}
+
+#[tokio::test]
+async fn a_trailing_slash_reaches_the_same_handler() {
+    async fn search() -> &'static str {
+        "search results"
+    }
+
+    let app = Router::new().nest("/api/search", Router::new().route("/", get(search)));
+    let service = normalize_trailing_slashes(app);
+
+    for uri in [
+        "/api/search",
+        "/api/search/",
+        "/api/search/?query=x&limit=1",
+    ] {
+        let (status, _content_type, body) = call(&service, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(body, "search results", "{uri} did not reach its handler");
+    }
+}
+
+/// The composition the server builds: routes, then the frontend as the fallback,
+/// wrapped so trailing slashes are trimmed before the path is matched.
+#[tokio::test]
+async fn trimmed_paths_are_routed_and_the_rest_still_gets_the_frontend() {
+    async fn search() -> &'static str {
+        "search results"
+    }
+
+    let (_dir, root, index) = frontend();
+    let app = Router::new()
+        .nest("/api/search", Router::new().route("/", get(search)))
+        .fallback_service(spa_fallback(root, index));
+    let service = normalize_trailing_slashes(app);
+
+    // An API route with a trailing slash reaches its handler.
+    let (status, _content_type, body) = call(&service, "/api/search/?query=x").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, "search results");
+
+    // An API path that matches nothing is still a JSON 404, slash or no slash.
+    for uri in ["/api/unknown", "/api/unknown/"] {
+        let (status, content_type, body) = call(&service, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert!(
+            content_type.starts_with("application/json"),
+            "{uri}: {content_type}"
+        );
+        assert!(body.contains("ROUTE_NOT_FOUND"), "{uri}");
+    }
+
+    // Client-side routes are unaffected.
+    let (status, _content_type, body) = call(&service, "/settings/").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("SPA shell"));
 }

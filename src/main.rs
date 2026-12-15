@@ -616,10 +616,12 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    // Connection info feeds client IP resolution (rate limiting, audit logs).
+    // Trailing slashes are trimmed before the router sees the path, so
+    // `/api/search/` is answered like `/api/search`; connection info still
+    // feeds client IP resolution (rate limiting, audit logs).
     axum::serve(
         listener,
-        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        readur::routes::into_make_service_with_connect_info(app),
     )
     .await?;
     

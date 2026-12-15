@@ -20,9 +20,19 @@ pub mod shared_links;
 pub mod comments;
 pub mod api_keys;
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::{routing::get, Router};
+use axum::{
+    body::Body,
+    extract::connect_info::IntoMakeServiceWithConnectInfo,
+    http::Request,
+    routing::get,
+    Router,
+    ServiceExt,
+};
+use tower::Layer;
+use tower_http::normalize_path::{NormalizePath, NormalizePathLayer};
 
 use crate::AppState;
 
@@ -51,6 +61,31 @@ pub fn mounted_routers() -> Vec<(&'static str, Router<Arc<AppState>>)> {
         ("/api/public/shared", shared_links::public_router()),
         ("/api/comments", comments::router()),
     ]
+}
+
+/// Wraps the finished application so a trailing slash no longer decides whether
+/// a request reaches its handler: `/api/search/` is answered like `/api/search`.
+///
+/// It has to wrap the router rather than be layered inside it. axum matches the
+/// path before any layer inside the router runs, so by then `/api/search/` has
+/// already fallen through to the frontend fallback (see [`spa`]).
+pub fn normalize_trailing_slashes<S>(service: S) -> NormalizePath<S> {
+    NormalizePathLayer::trim_trailing_slash().layer(service)
+}
+
+/// [`normalize_trailing_slashes`], ready for `axum::serve`, still delivering the
+/// connection info handlers read for client IP resolution (rate limiting, audit
+/// logs).
+///
+/// Wrapping the router costs the compiler the request body type it would
+/// otherwise read off the router, so the call is spelled out here rather than at
+/// the call site.
+pub fn into_make_service_with_connect_info(
+    app: Router,
+) -> IntoMakeServiceWithConnectInfo<NormalizePath<Router>, SocketAddr> {
+    ServiceExt::<Request<Body>>::into_make_service_with_connect_info::<SocketAddr>(
+        normalize_trailing_slashes(app),
+    )
 }
 
 /// The complete HTTP API (without API docs and static frontend files).

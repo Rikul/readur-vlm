@@ -43,11 +43,17 @@ pub fn api_not_found(path: &str) -> Response {
 ///
 /// Requests reach `ServeDir` (with `index.html` as its own fallback) unless the
 /// path is an API path, which is answered with [`api_not_found`] instead.
+///
+/// `Future: Send` is spelled out because `Router::fallback_service` requires it
+/// of the future while an `impl Trait` return hides the concrete one.
 pub fn spa_fallback(
     static_dir: PathBuf,
     index_file: PathBuf,
-) -> impl Service<Request<Body>, Response = Response, Error = Infallible> + Clone + Send + Sync + 'static
-{
+) -> impl Service<Request<Body>, Response = Response, Error = Infallible, Future: Send>
+       + Clone
+       + Send
+       + Sync
+       + 'static {
     let files = ServeDir::new(static_dir)
         .precompressed_gzip()
         .precompressed_br()
