@@ -12,8 +12,9 @@ export interface VisionSettingsData {
   loadError: string | null;
   /**
    * Merges `patch` over the saved values and sends the complete settings to `PUT /settings/vision`.
-   * The API key is only sent when `patch` has one (omitted keeps the stored key). Toasts the outcome;
-   * rejects with the server's message.
+   * Saves run one at a time, each merged over the previous save's response, so two forms saved in
+   * quick succession cannot undo each other. The API key is only sent when `patch` has one (omitted
+   * keeps the stored key). Toasts the outcome; rejects with the server's message.
    */
   save: (patch: VisionPatch) => Promise<void>;
 }
@@ -26,13 +27,21 @@ export function useVisionSettings(): VisionSettingsData {
   const [isLoading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const alive = useRef(true);
+  // The latest saved values and the tail of the save queue, read by `save` when its turn comes
+  // rather than captured at render time.
+  const latest = useRef<VisionOcrSettingsResponse | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const store = useCallback((next: VisionOcrSettingsResponse) => {
+    latest.current = next;
+    if (alive.current) setValues(next);
+  }, []);
 
   useEffect(() => {
     alive.current = true;
     api
       .get<VisionOcrSettingsResponse>('/settings/vision')
       .then((response) => {
-        if (alive.current) setValues(response.data);
+        store(response.data);
       })
       .catch(() => {
         if (alive.current) setLoadError(t('settings.vision.messages.loadFailed', 'Failed to load the vision model settings'));
@@ -43,10 +52,11 @@ export function useVisionSettings(): VisionSettingsData {
     return () => {
       alive.current = false;
     };
-  }, [t]);
+  }, [t, store]);
 
-  const save = useCallback(
+  const send = useCallback(
     async (patch: VisionPatch) => {
+      const values = latest.current;
       if (!values) return;
       const body: UpdateVisionOcrSettings = {
         enabled: values.enabled,
@@ -60,7 +70,7 @@ export function useVisionSettings(): VisionSettingsData {
       };
       try {
         const response = await api.put<VisionOcrSettingsResponse>('/settings/vision', body);
-        if (alive.current) setValues(response.data);
+        store(response.data);
       } catch (error) {
         const message =
           ErrorHelper.formatErrorForDisplay(error, true).message ||
@@ -70,7 +80,16 @@ export function useVisionSettings(): VisionSettingsData {
       }
       toast.show({ title: t('settings.vision.messages.saved', 'Vision model settings saved'), tone: 'success' });
     },
-    [values, t, toast],
+    [store, t, toast],
+  );
+
+  const save = useCallback(
+    (patch: VisionPatch) => {
+      const run = queue.current.then(() => send(patch));
+      queue.current = run.catch(() => undefined);
+      return run;
+    },
+    [send],
   );
 
   return { values, isLoading, loadError, save };

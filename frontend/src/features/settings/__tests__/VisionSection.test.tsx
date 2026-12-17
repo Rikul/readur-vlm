@@ -80,6 +80,32 @@ describe('VisionSection', () => {
     expect(lastPut()[1]).toMatchObject({ api_key: 'sk-new' });
   });
 
+  it('runs overlapping saves in order so the later one keeps the earlier change', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    apiMock.put.mockImplementationOnce(
+      (_url: string, body: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          release = () => resolve(ok({ ...SAVED, ...body, default_prompt: DEFAULT_PROMPT }));
+        }),
+    );
+    renderSettings(<VisionSection />);
+    await openGroup(user, 'Connection');
+    const model = screen.getByLabelText('Model');
+    await user.clear(model);
+    await user.type(model, 'llava');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(apiMock.put).toHaveBeenCalledTimes(1));
+
+    // Turned off while the model save is still in flight: it waits its turn.
+    await user.click(screen.getByRole('switch', { name: /Use the vision model for OCR/ }));
+    expect(apiMock.put).toHaveBeenCalledTimes(1);
+
+    release();
+    await waitFor(() => expect(apiMock.put).toHaveBeenCalledTimes(2));
+    expect(lastPut()[1]).toMatchObject({ enabled: false, model: 'llava' });
+  });
+
   it('removes the stored key', async () => {
     const user = userEvent.setup();
     renderSettings(<VisionSection />);

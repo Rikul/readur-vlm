@@ -792,7 +792,7 @@ impl Config {
         println!("📏 Max file size: {}MB", config.max_file_size_mb);
         println!("📄 Max PDF size: {}MB", config.max_pdf_size_mb);
         println!("📑 Max Office document size: {}MB", config.max_office_document_size_mb);
-        if env::vars().any(|(name, _)| name.starts_with("LLM_OCR")) {
+        if env::vars_os().any(|(name, _)| name.to_string_lossy().starts_with("LLM_OCR")) {
             println!("⚠️  LLM_OCR* environment variables are ignored; configure the vision model under Settings > Vision model");
         }
         println!("💾 Memory limit: {}MB", config.memory_limit_mb);
