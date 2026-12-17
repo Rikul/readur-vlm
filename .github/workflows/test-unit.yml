@@ -64,15 +64,24 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # main builds the cache; PRs only read it, so PR runs do not use up
+          # the repository's cache quota with entries nothing else can use.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: Run Rust unit tests - lib only
         run: |
           cargo test --lib --no-fail-fast
         env:
           RUST_BACKTRACE: 1
 
-      - name: Run Rust unit tests - unit_tests only
+      # tests/unit_*.rs. (`--tests unit_tests` built every test target and only
+      # ran tests whose name contains "unit_tests", which skipped almost all of them.)
+      - name: Run Rust unit tests - tests/unit_*.rs
         run: |
-          cargo test --tests unit_tests --no-fail-fast
+          cargo test --test 'unit_*' --no-fail-fast
         env:
           RUST_BACKTRACE: 1
 

@@ -79,12 +79,12 @@ description = "Clippy across all targets and features (advisory: not a CI gate y
 run = "cargo clippy --all-targets --all-features"
 
 [tasks.test]
-description = "Rust unit tests (lib + unit_tests), as test-unit.yml runs them"
+description = "Rust unit tests (lib + tests/unit_*.rs), as test-unit.yml runs them"
 # Integration tests need Postgres (testcontainers/TEST_DATABASE_URL) and are
 # their own CI workflow; run them with `cargo test --test <name>`.
 run = [
   "cargo test --lib --no-fail-fast",
-  "cargo test --tests unit_tests --no-fail-fast",
+  "cargo test --test 'unit_*' --no-fail-fast",
 ]
 
 # ── Frontend (npm, in frontend/) ─────────────────────────────────────────────

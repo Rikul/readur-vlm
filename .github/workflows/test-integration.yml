@@ -83,11 +83,9 @@ jobs:
       - name: Pre-pull Docker images for testcontainers
         run: |
           echo "Pre-pulling Docker images that testcontainers will use..."
-          # Only pull the specific version we're using to save space
-          docker pull postgres:latest
-          docker pull postgres:15
-          docker pull postgres:15-alpine
-          docker pull postgres:17
+          # The one image tests use: readur::test_db::POSTGRES_TAG. Each test
+          # process starts a single server and clones a migrated template per test.
+          docker pull postgres:18
           echo "Images pulled successfully. These are now in local Docker cache."
           echo "Testcontainers will use the local cached images."
 
@@ -135,6 +133,13 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # main builds the cache; PRs only read it, so PR runs do not use up
+          # the repository's cache quota with entries nothing else can use.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build readur binary
         run: cargo build --release
