@@ -118,8 +118,8 @@ pub struct EnhancedOcrService {
     pub max_pdf_size: u64,
     pub max_office_document_size: u64,
     pub ocr_timeout_seconds: u64,
-    /// When set, PDFs and images go to this LLM before Tesseract; see `super::llm_extraction`.
-    pub llm_ocr: Option<super::llm::LlmOcrClient>,
+    /// PDFs and images go to its LLM client, if any, before Tesseract; see `super::llm_extraction`.
+    pub llm_ocr: super::llm::LlmOcrHandle,
 }
 
 impl EnhancedOcrService {
@@ -154,7 +154,7 @@ impl EnhancedOcrService {
             max_pdf_size: max_pdf_size_mb * 1024 * 1024,
             max_office_document_size: max_office_document_size_mb * 1024 * 1024,
             ocr_timeout_seconds,
-            llm_ocr: None,
+            llm_ocr: super::llm::LlmOcrHandle::default(),
         }
     }
     

@@ -3,6 +3,7 @@ pub mod enhanced;
 pub mod image_ocr;
 pub mod llm;
 mod llm_extraction;
+pub mod vision_settings;
 mod pdftoppm;
 pub mod error;
 pub mod health;

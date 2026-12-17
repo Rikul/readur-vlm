@@ -1,4 +1,4 @@
-export type SectionId = 'general' | 'account' | 'ocr' | 'users' | 'server' | 'api-keys' | 'labels' | 'debug' | 'appearance';
+export type SectionId = 'general' | 'account' | 'ocr' | 'vision' | 'users' | 'server' | 'api-keys' | 'labels' | 'debug' | 'appearance';
 
 /** A searchable entry: a group title or a single setting, pointing at the group that holds it. */
 export interface SearchEntry {
@@ -80,6 +80,24 @@ export const SECTIONS: readonly SectionDef[] = [
       e('ocr-image-size', 'settings.ocrSettings.imageSizeScaling.maxImageWidth', 'Max Image Width'),
       e('ocr-image-size', 'settings.ocrSettings.imageSizeScaling.maxImageHeight', 'Max Image Height'),
       e('ocr-image-size', 'settings.ocrSettings.imageSizeScaling.upscaleFactor', 'Upscale Factor'),
+    ],
+  },
+  {
+    id: 'vision',
+    label: 'settings.sections.vision',
+    fallback: 'Vision model',
+    adminOnly: true,
+    entries: [
+      e('vision-connection', 'settings.vision.groups.connection', 'Connection'),
+      e('vision-connection', 'settings.vision.enabled', 'Use the vision model for OCR'),
+      e('vision-connection', 'settings.vision.apiUrl', 'API URL'),
+      e('vision-connection', 'settings.vision.model', 'Model'),
+      e('vision-connection', 'settings.vision.apiKey', 'API key'),
+      e('vision-processing', 'settings.vision.groups.processing', 'Processing'),
+      e('vision-processing', 'settings.vision.fileTypes', 'Files sent to the model'),
+      e('vision-processing', 'settings.vision.timeout', 'Timeout per page (seconds)'),
+      e('vision-processing', 'settings.vision.concurrent', 'Concurrent requests'),
+      e('vision-prompt', 'settings.vision.prompt', 'Prompt'),
     ],
   },
   {

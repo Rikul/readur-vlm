@@ -1,6 +1,6 @@
-//! LLM OCR (`LLM_OCR=true`): documents are transcribed by the vision LLM, and
-//! fall back to the Tesseract/ocrmypdf pipeline when the endpoint errors or
-//! hangs past `LLM_OCR_TIMEOUT_SECONDS`. The batch tests mirror a frontend
+//! LLM OCR (Settings > Vision model): documents are transcribed by the vision
+//! LLM, and fall back to the Tesseract/ocrmypdf pipeline when the endpoint
+//! errors or hangs past the configured timeout. The batch tests mirror a frontend
 //! upload, where every file becomes its own OCR job and the worker runs them
 //! concurrently against one shared service.
 
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use readur::models::Settings;
 use readur::ocr::enhanced::EnhancedOcrService;
-use readur::ocr::llm::{LlmOcrClient, LlmOcrConfig, LlmOcrFileTypes, DEFAULT_LLM_OCR_PROMPT};
+use readur::ocr::llm::{LlmOcrClient, LlmOcrConfig, LlmOcrFileTypes, LlmOcrHandle, DEFAULT_LLM_OCR_PROMPT};
 use readur::services::file_service::FileService;
 use serde_json::json;
 use wiremock::matchers::{body_partial_json, header, method, path};
@@ -86,6 +86,35 @@ async fn image_is_ocrd_by_llm_when_enabled() {
     let body: serde_json::Value = requests[0].body_json().unwrap();
     let url = body.pointer("/messages/0/content/1/image_url/url").and_then(|v| v.as_str()).unwrap();
     assert!(url.starts_with("data:image/jpeg;base64,"));
+}
+
+/// Saving the vision model settings swaps the client behind the handle; a
+/// running service uses it for the next document without being rebuilt.
+#[tokio::test]
+async fn settings_changes_apply_to_a_running_service() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(completion(LLM_TEXT))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let handle = LlmOcrHandle::default();
+    let ocr = service(&temp_dir, None).with_llm_ocr_handle(handle.clone());
+    let image = fixture("test_image.jpg");
+
+    let before = ocr.extract_text(&image, "image/jpeg", &Settings::default(), None).await.unwrap();
+    assert!(!used_llm(&before.preprocessing_applied), "{:?}", before.preprocessing_applied);
+
+    handle.apply(Some(llm_config(&server.uri(), 10, 2))).unwrap();
+    let on = ocr.extract_text(&image, "image/jpeg", &Settings::default(), None).await.unwrap();
+    assert_eq!(on.text, LLM_TEXT);
+
+    handle.apply(None).unwrap();
+    let off = ocr.extract_text(&image, "image/jpeg", &Settings::default(), None).await.unwrap();
+    assert!(!used_llm(&off.preprocessing_applied), "{:?}", off.preprocessing_applied);
 }
 
 #[tokio::test]
@@ -429,7 +458,7 @@ async fn batch_waits_for_a_free_slot_without_timing_out() {
         assert_eq!(result.text, LLM_TEXT);
     }
     assert_eq!(server.requests.load(Ordering::SeqCst), 8);
-    assert_eq!(server.max_in_flight.load(Ordering::SeqCst), 1, "client sent more requests than LLM_OCR_MAX_CONCURRENT_REQUESTS");
+    assert_eq!(server.max_in_flight.load(Ordering::SeqCst), 1, "client sent more requests than the max concurrent requests setting");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

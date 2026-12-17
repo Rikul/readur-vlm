@@ -22,6 +22,7 @@ pub mod shared_links;
 pub mod source_errors;
 pub mod sources;
 pub mod users;
+pub mod vision_ocr_settings;
 pub mod webdav;
 
 #[derive(Debug, Serialize, Deserialize)]

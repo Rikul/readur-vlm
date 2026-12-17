@@ -162,6 +162,8 @@ use crate::{
         crate::routes::webdav_scan_failures::get_retry_candidates,
         // Settings and user watch directories
         crate::routes::settings::get_server_configuration,
+        crate::routes::vision_settings::get_vision_settings,
+        crate::routes::vision_settings::update_vision_settings,
         crate::routes::users::get_user_watch_directory,
         crate::routes::users::create_user_watch_directory,
         crate::routes::users::delete_user_watch_directory,
@@ -192,7 +194,10 @@ use crate::{
             crate::routes::ocr::AvailableLanguagesResponse, crate::routes::ocr::LanguageInfo,
             crate::ocr::api::OcrHealthResponse, crate::ocr::api::OcrErrorResponse,
             // Sync progress schemas
-            crate::services::sync_progress_tracker::SyncProgressInfo
+            crate::services::sync_progress_tracker::SyncProgressInfo,
+            // Vision model settings
+            crate::ocr::vision_settings::VisionOcrSettingsResponse,
+            crate::ocr::vision_settings::UpdateVisionOcrSettings
         )
     ),
     tags(

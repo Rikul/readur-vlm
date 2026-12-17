@@ -1149,7 +1149,8 @@
       "ocr": "OCR",
       "server": "Server",
       "users": "Users",
-      "account": "Account"
+      "account": "Account",
+      "vision": "Vision model"
     },
     "summary": {
       "advanced": "window {{w}} · morphology {{m}} · equalization {{h}} · save images {{s}}",
@@ -1208,6 +1209,47 @@
       "updatePassword": "Update password",
       "wrongCurrentPassword": "Current password is incorrect",
       "passwordTooLong": "Password must be at most {{max}} bytes long"
+    },
+    "vision": {
+      "intro": "Transcribe PDFs and images with a vision language model behind an OpenAI-compatible API. Changes apply to the next document; no restart is needed.",
+      "enabled": "Use the vision model for OCR",
+      "enabledHelp": "Documents are transcribed by the model first. Tesseract is used when the model fails or times out.",
+      "apiUrl": "API URL",
+      "apiUrlHelp": "Base URL of an OpenAI-compatible API, such as Ollama, vLLM or OpenRouter.",
+      "model": "Model",
+      "modelHelp": "A model that accepts images.",
+      "apiKey": "API key",
+      "apiKeyStored": "A key is stored. Leave this empty to keep it.",
+      "apiKeyHelp": "Leave empty if the API needs no key.",
+      "removeKey": "Remove stored key",
+      "fileTypes": "Files sent to the model",
+      "fileTypesHelp": "Other files use the standard OCR pipeline.",
+      "fileTypesAll": "Images and PDFs",
+      "fileTypesImages": "Images only",
+      "timeout": "Timeout per page (seconds)",
+      "timeoutHelp": "Tesseract takes over when a page takes longer.",
+      "concurrent": "Concurrent requests",
+      "concurrentHelp": "Requests sent at once across all OCR jobs. Match what the server can run in parallel.",
+      "prompt": "Prompt",
+      "promptHelp": "Sent with every page. Leave it empty to use the built-in prompt.",
+      "useDefaultPrompt": "Use built-in prompt",
+      "groups": {
+        "connection": "Connection",
+        "processing": "Processing",
+        "prompt": "Prompt"
+      },
+      "summary": {
+        "on": "on · {{model}} at {{host}}",
+        "off": "off · Tesseract only",
+        "processing": "{{types}} · {{timeout}}s per page · {{requests}} at once",
+        "defaultPrompt": "built-in",
+        "customPrompt": "custom"
+      },
+      "messages": {
+        "loadFailed": "Failed to load the vision model settings",
+        "saveFailed": "Failed to save the vision model settings",
+        "saved": "Vision model settings saved"
+      }
     }
   },
   "labels": {
