@@ -485,6 +485,14 @@ open coverage/index.html
 
 ## 🔄 Continuous Integration
 
+### What CI runs
+
+`.github/workflows/test-integration.yml` builds every integration test binary once into a cargo-nextest archive (`cargo nextest archive --test '*'`, with the `stress-testing` feature) and the release server once. Four jobs run the in-process suites from the archive, one hash partition each (`--partition hash:N/4`), against a PostgreSQL service (`READUR_TEST_POSTGRES_URL`). A fifth starts the server and the Dufs WebDAV server and runs the suites that need them. The E2E job reuses the same server binary.
+
+The live-server suites are listed in `.config/live-server-suites`; `scripts/ci/live-server-filterset.sh` turns the list into the filterset both sides use, so every suite runs exactly once. Add a suite there when it starts reading `API_URL` or `WEBDAV_SERVER_URL`: those suites skip, rather than fail, when the server is not running. Each job runs one test at a time (`--profile ci`, `.config/nextest.toml`).
+
+To run the split locally: `cargo nextest run --features "test-utils stress-testing" -E "not ($(scripts/ci/live-server-filterset.sh))"` for the in-process suites, and `-E "$(scripts/ci/live-server-filterset.sh)"` against a running server for the rest.
+
 ### GitHub Actions Example
 
 ```yaml

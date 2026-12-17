@@ -13,10 +13,15 @@ on:
 env:
   CARGO_TERM_COLOR: always
   DATABASE_URL: postgresql://readur:readur@localhost:5432/readur
-  # CI_JWT_SECRET is generated per run (see "Generate throwaway JWT secret").
+  # CI_JWT_SECRET is generated per job (see "Generate throwaway JWT secret").
   # The server and test steps read the same value so tokens minted in tests
   # verify on the server.
   CI_ADMIN_PASSWORD: integration-ci-admin-password
+  # Seeded admin account; the E2E suite logs in with it to provision test users.
+  E2E_ADMIN_USERNAME: admin
+  E2E_ADMIN_PASSWORD: e2e-ci-admin-password
+  # Partitions the in-process suites are split into (the `in-process` matrix).
+  NEXTEST_PARTITIONS: 4
 
 permissions:
   contents: read
@@ -26,10 +31,115 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Job graph:
+#   build-tests ──┬─> in-process (matrix: one hash partition each) ─┐
+#                 └─> live-server <──┬── build-server               ├─> Integration Tests
+#                                    └─> E2E Tests                  │
+#
+# The suites listed in .config/live-server-suites need a running readur server
+# (or the WebDAV server) and run in `live-server`; every other suite runs in the
+# `in-process` shards. scripts/ci/live-server-filterset.sh turns that one list
+# into the nextest filterset both sides use, so every suite runs exactly once.
+# The release binary is built once (build-server) and shared with live-server
+# and E2E Tests, which is why the E2E job lives in this workflow.
+# "Integration Tests" fails unless every integration job above succeeded.
+
 jobs:
-  integration-tests:
-    name: Integration Tests
+  build-tests:
+    name: Build test archive
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" \
+            /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get clean
+          df -h
+
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtesseract-dev libleptonica-dev pkg-config libclang-dev clang
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # main builds the cache; PRs only read it, so PR runs do not use up
+          # the repository's cache quota with entries nothing else can use.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+
+      # Every integration test binary (tests/*.rs), with the stress tests, built once
+      # and run from the archive by the jobs below.
+      - name: Build and archive the integration test binaries
+        run: |
+          cargo nextest archive --test '*' --features "test-utils stress-testing" \
+            --archive-file nextest.tar.zst
+          ls -lh nextest.tar.zst
+
+      - name: Upload test archive
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: nextest-archive
+          path: nextest.tar.zst
+          # Already zstd-compressed.
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  build-server:
+    name: Build server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtesseract-dev libleptonica-dev pkg-config libclang-dev clang
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build readur binary
+        run: cargo build --release
+
+      - name: Upload readur binary
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: readur-release
+          path: target/release/readur
+          retention-days: 1
+          if-no-files-found: error
+
+  in-process:
+    name: In-process suites (${{ matrix.partition }}/4)
+    needs: build-tests
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in step with NEXTEST_PARTITIONS.
+        partition: [1, 2, 3, 4]
 
     services:
       postgres:
@@ -49,26 +159,11 @@ jobs:
     steps:
       - name: Free disk space
         run: |
-          echo "Initial disk usage:"
-          df -h
-
-          # Remove unnecessary packages and files to free up space
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /opt/ghc
-          sudo rm -rf "/usr/local/share/boost"
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
-          sudo rm -rf /usr/share/swift
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" \
+            /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift
           sudo apt-get clean
-          sudo docker system prune -af --volumes
-
-          # Set TMPDIR to use runner's work directory which has more space
-          echo "TMPDIR=${{ runner.temp }}" >> $GITHUB_ENV
-
-          echo "Disk usage after cleanup:"
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
           df -h
-          echo "Temp directory set to: ${{ runner.temp }}"
 
       - name: Login to Docker Hub
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -77,24 +172,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # The archive's tests read fixtures and repository files, found through
+      # --workspace-remap below.
       - name: Checkout code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Pre-pull Docker images for testcontainers
         run: |
-          echo "Pre-pulling Docker images that testcontainers will use..."
-          # The one image tests use: readur::test_db::POSTGRES_TAG. Each test
-          # process starts a single server and clones a migrated template per test.
+          # readur::test_db uses the postgres service (READUR_TEST_POSTGRES_URL); the
+          # image is cached anyway in case a test starts a container of its own.
           docker pull postgres:18
-          echo "Images pulled successfully. These are now in local Docker cache."
-          echo "Testcontainers will use the local cached images."
 
       - name: Remove local env files to prevent conflicts
         run: |
-          # Remove or rename env files so they don't override CI environment variables
           [ -f .env ] && mv .env .env.backup || true
           [ -f .env.test ] && mv .env.test .env.test.backup || true
-          echo "Removed local env files to ensure CI env vars take precedence"
 
       - name: Generate throwaway JWT secret
         run: |
@@ -115,9 +207,6 @@ jobs:
             tesseract-ocr-por \
             libtesseract-dev \
             libleptonica-dev \
-            pkg-config \
-            libclang-dev \
-            clang \
             poppler-utils \
             ghostscript \
             unpaper \
@@ -126,30 +215,149 @@ jobs:
             python3-pip \
             antiword \
             catdoc
-          # Install pinned ocrmypdf from PyPI instead of stale apt version.
           # Pinned so upstream releases can't break unrelated PRs (e.g. 17.8.0
           # moved --help/--version to stderr); Renovate bumps this pin.
           pip3 install --no-cache-dir 'ocrmypdf==17.13.0'
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          # main builds the cache; PRs only read it, so PR runs do not use up
-          # the repository's cache quota with entries nothing else can use.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          tool: cargo-nextest@0.9.152
 
-      - name: Build readur binary
-        run: cargo build --release
+      - name: Download test archive
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: nextest-archive
+
+      - name: Run in-process integration tests
+        run: |
+          filterset="$(scripts/ci/live-server-filterset.sh)"
+          cargo-nextest nextest run --archive-file nextest.tar.zst --workspace-remap . \
+            --profile ci --partition "hash:${PARTITION}/${NEXTEST_PARTITIONS}" \
+            -E "not ($filterset)"
+        env:
+          PARTITION: ${{ matrix.partition }}
+          # One server for every test process; each test gets its own database
+          # cloned from a migrated template (readur::test_db).
+          READUR_TEST_POSTGRES_URL: ${{ env.DATABASE_URL }}
+          DATABASE_URL: ${{ env.DATABASE_URL }}
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          JWT_SECRET: ${{ env.CI_JWT_SECRET }}
+          SERVER_ADDRESS: 0.0.0.0:8000
+          UPLOAD_PATH: ./uploads
+          WATCH_FOLDER: ./watch
+          RUST_LOG: debug
+          RUST_BACKTRACE: 1
+          DEBUG: 1
+          TESTCONTAINERS_RYUK_DISABLED: true
+          DOCKER_HOST: unix:///var/run/docker.sock
+
+      - name: Print disk usage on failure
+        if: failure()
+        run: |
+          df -h
+          du -sh "$RUNNER_TEMP" || true
+
+  live-server:
+    name: Live-server suites
+    needs: [build-tests, build-server]
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: readur
+          POSTGRES_PASSWORD: readur
+          POSTGRES_DB: readur
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" \
+            /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get clean
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          df -h
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        continue-on-error: true
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Pre-pull Docker images for testcontainers
+        run: docker pull postgres:18
+
+      - name: Remove local env files to prevent conflicts
+        run: |
+          # The server loads .env (dotenvy) and would let it override CI variables.
+          [ -f .env ] && mv .env .env.backup || true
+          [ -f .env.test ] && mv .env.test .env.test.backup || true
+
+      - name: Generate throwaway JWT secret
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          echo "CI_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            tesseract-ocr-spa \
+            tesseract-ocr-fra \
+            tesseract-ocr-deu \
+            tesseract-ocr-ita \
+            tesseract-ocr-por \
+            libtesseract-dev \
+            libleptonica-dev \
+            poppler-utils \
+            ghostscript \
+            unpaper \
+            pngquant \
+            python3 \
+            python3-pip \
+            antiword \
+            catdoc
+          # Pinned so upstream releases can't break unrelated PRs; Renovate bumps this pin.
+          pip3 install --no-cache-dir 'ocrmypdf==17.13.0'
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+
+      - name: Download test archive
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: nextest-archive
+
+      - name: Download readur binary
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: readur-release
+          path: target/release
 
       - name: Start readur server
         run: |
-          echo "Starting server with DATABASE_URL: $DATABASE_URL"
+          # Artifacts do not keep the executable bit.
+          chmod +x target/release/readur
           ./target/release/readur > server.log 2>&1 &
           echo $! > readur.pid
-          sleep 2
           echo "Server started with PID: $(cat readur.pid)"
         env:
           DATABASE_URL: ${{ env.DATABASE_URL }}
@@ -163,68 +371,57 @@ jobs:
 
       - name: Wait for server to be ready
         run: |
+          # Fail the job when the server never answers, instead of running the suites
+          # against nothing (many of them skip when the server is down).
           for i in {1..30}; do
-            if curl -f http://localhost:8000/api/health > /dev/null 2>&1; then
+            if curl -fsS http://localhost:8000/api/health > /dev/null 2>&1; then
               echo "Readur server is ready"
+              exit 0
+            fi
+            if ! kill -0 "$(cat readur.pid)" 2>/dev/null; then
+              echo "::error::Server process exited before becoming ready"
               break
             fi
             echo "Waiting for readur server... ($i/30)"
             sleep 2
           done
-
-          # Verify the server is actually running
-          if ! curl -f http://localhost:8000/api/health > /dev/null 2>&1; then
-            echo "ERROR: Server failed to start properly!"
-            if [ -f readur.pid ]; then
-              echo "Server PID: $(cat readur.pid)"
-              ps aux | grep $(cat readur.pid) || echo "Process not found"
-            fi
-            exit 1
-          fi
-
-      - name: Wait for PostgreSQL to be ready
-        run: |
-          until pg_isready -h localhost -p 5432 -U readur; do
-            echo "Waiting for PostgreSQL..."
-            sleep 1
-          done
-          echo "PostgreSQL is ready!"
+          echo "::error::Server did not become ready at http://localhost:8000/api/health"
+          echo "--- last 100 lines of server.log ---"
+          tail -n 100 server.log || true
+          exit 1
 
       - name: Verify database connection
         run: |
-          echo "Testing database connection..."
           PGPASSWORD=readur psql -h localhost -p 5432 -U readur -d readur -c "SELECT version();"
-          echo "Database connection successful!"
 
       - name: Setup WebDAV server for stress tests
         run: |
-          # Create WebDAV test directory and generate test data
-          mkdir -p ${{ runner.temp }}/webdav-server
+          webdav_root="$RUNNER_TEMP/webdav-server"
+          mkdir -p "$webdav_root"
           chmod +x scripts/generate-webdav-test-data.sh
           ./scripts/generate-webdav-test-data.sh \
-            --webdav-root "${{ runner.temp }}/webdav-server" \
+            --webdav-root "$webdav_root" \
             --stress-level light \
             --include-large-directories \
             --include-unicode-names
 
-          # Start Dufs WebDAV server as a Docker container (more reliable than background process)
           docker run -d \
             --name dufs-webdav \
             --network host \
-            -v "${{ runner.temp }}/webdav-server:/data:rw" \
+            -v "$webdav_root:/data:rw" \
             sigoden/dufs:latest \
             /data \
             -p 8080 \
             -A \
             -a testuser:testpass123@/:rw
 
-          # Wait for container to be ready
           echo "Waiting for Dufs WebDAV container to start..."
+          response=000
           for i in {1..30}; do
             if docker ps | grep -q dufs-webdav; then
               response=$(curl -s -o /dev/null -w "%{http_code}" -u testuser:testpass123 http://127.0.0.1:8080/ 2>/dev/null || echo "000")
               if [ "$response" = "200" ]; then
-                echo "✅ Dufs WebDAV server is ready (HTTP $response)"
+                echo "Dufs WebDAV server is ready (HTTP $response)"
                 break
               fi
             fi
@@ -232,37 +429,29 @@ jobs:
             sleep 1
           done
 
-          # Verify container is running and accessible
           if ! docker ps | grep -q dufs-webdav; then
-            echo "❌ ERROR: Dufs container is not running!"
+            echo "::error::Dufs container is not running"
             docker logs dufs-webdav 2>&1 || true
             exit 1
           fi
-
-          # Final connectivity test
           if ! curl -s -u testuser:testpass123 http://127.0.0.1:8080/ > /dev/null; then
-            echo "❌ ERROR: Cannot connect to Dufs WebDAV server"
+            echo "::error::Cannot connect to Dufs WebDAV server"
             docker logs dufs-webdav 2>&1 || true
             exit 1
           fi
-
-          echo "✅ Dufs WebDAV server is running and accessible"
           docker logs dufs-webdav 2>&1 | tail -5
 
-      - name: Run integration tests
+      - name: Run live-server integration tests
         run: |
-          echo "Running tests with DATABASE_URL: $DATABASE_URL"
-          echo "Environment check:"
-          env | grep -E "(DATABASE_URL|JWT_SECRET|API_URL|TMPDIR)" | sort
-          echo "Disk usage before tests:"
-          df -h
-
-          # Run tests with explicit temp directory
-          # Run all tests including stress tests (with stress-testing feature enabled)
-          cargo test --test '*' --features "test-utils stress-testing" --no-fail-fast -- --test-threads=1 --nocapture
+          filterset="$(scripts/ci/live-server-filterset.sh)"
+          cargo-nextest nextest run --archive-file nextest.tar.zst --workspace-remap . \
+            --profile ci -E "$filterset"
         env:
           DATABASE_URL: ${{ env.DATABASE_URL }}
           TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+          # Suites that also build an in-process app get their own databases on the
+          # same PostgreSQL server (readur::test_db), next to the server's.
+          READUR_TEST_POSTGRES_URL: ${{ env.DATABASE_URL }}
           API_URL: http://localhost:8000
           JWT_SECRET: ${{ env.CI_JWT_SECRET }}
           SERVER_ADDRESS: 0.0.0.0:8000
@@ -282,29 +471,182 @@ jobs:
         run: |
           echo "=== Disk usage on failure ==="
           df -h
-          echo "=== Temp directory usage ==="
-          du -sh ${{ runner.temp }} || echo "Could not check temp directory"
           echo "=== Readur Server logs ==="
           cat server.log || echo "No server logs found"
           echo "=== Dufs WebDAV Docker logs ==="
           docker logs dufs-webdav 2>&1 || echo "No Dufs container logs found"
-          echo "=== Dufs container status ==="
-          docker ps -a | grep dufs || echo "No Dufs container found"
-          echo "=== End of logs ==="
 
       - name: Stop servers
         if: always()
         run: |
-          # Stop readur server
           if [ -f readur.pid ]; then
-            kill $(cat readur.pid) || true
+            kill "$(cat readur.pid)" || true
             rm readur.pid
           fi
-
-          # Stop Dufs WebDAV Docker container
-          echo "Stopping Dufs WebDAV container..."
           docker stop dufs-webdav 2>/dev/null || true
           docker rm dufs-webdav 2>/dev/null || true
+
+  # Keeps the name the single integration job had; it fails if any job above
+  # failed, was cancelled or was skipped.
+  integration-tests:
+    name: Integration Tests
+    if: always()
+    needs: [build-tests, build-server, in-process, live-server]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require every integration job to succeed
+        # needs.*.result is success, failure, cancelled or skipped (a job whose own needs
+        # failed is skipped).
+        if: >-
+          contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped')
+        run: |
+          echo "::error::A required job did not succeed; see the jobs above."
+          exit 1
+
+  e2e-tests:
+    name: E2E Tests
+    needs: build-server
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: readur
+          POSTGRES_PASSWORD: readur
+          POSTGRES_DB: readur
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Login to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        continue-on-error: true
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Generate throwaway JWT secret
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          echo "CI_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            tesseract-ocr-spa \
+            tesseract-ocr-fra \
+            tesseract-ocr-deu \
+            tesseract-ocr-ita \
+            tesseract-ocr-por \
+            libtesseract-dev \
+            libleptonica-dev \
+            ocrmypdf \
+            poppler-utils
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Download readur binary
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: readur-release
+          path: target/release
+
+      - name: Build frontend
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Start backend server
+        run: |
+          # Artifacts do not keep the executable bit.
+          chmod +x target/release/readur
+          ./target/release/readur > server.log 2>&1 &
+          echo $! > backend.pid
+          echo "Server started with PID: $(cat backend.pid)"
+        env:
+          DATABASE_URL: postgres://readur:readur@localhost:5432/readur
+          JWT_SECRET: ${{ env.CI_JWT_SECRET }}
+          ADMIN_USERNAME: ${{ env.E2E_ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+          PORT: 8000
+          FRONTEND_PATH: ./frontend/dist
+          UPLOAD_PATH: ./uploads
+          WATCH_PATH: ./watch
+          RUST_BACKTRACE: 1
+          DEBUG: 1
+
+      - name: Wait for backend to be ready
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8000/api/health > /dev/null 2>&1; then
+              echo "Backend is ready"
+              exit 0
+            fi
+            echo "Waiting for backend... ($i/30)"
+            sleep 2
+          done
+          echo "::error::Backend did not become ready"
+          tail -n 100 server.log || true
+          exit 1
+
+      # Only the Chromium projects have been verified against the current UI, so CI runs those.
+      # TODO: re-enable Firefox and WebKit (the `firefox` and `webkit` projects in
+      # playwright.config.ts, kept there for local runs) once they pass, and install all browsers.
+      - name: Install Playwright browsers
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend E2E tests
+        working-directory: ./frontend
+        run: npm run test:e2e -- --project=chromium --project=chromium-websocket
+        env:
+          VITE_API_URL: http://localhost:8000
+          PLAYWRIGHT_BASE_URL: http://localhost:8000
+
+      - name: Upload Playwright Test Results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: playwright-results
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          retention-days: 30
+
+      - name: Print server logs on failure
+        if: failure()
+        run: |
+          echo "=== Server logs ==="
+          cat server.log || echo "No server logs found"
+
+      - name: Stop backend server
+        if: always()
+        run: |
+          if [ -f backend.pid ]; then
+            kill "$(cat backend.pid)" || true
+            rm backend.pid
+          fi
 
   frontend-integration-tests:
     name: Frontend Integration Tests

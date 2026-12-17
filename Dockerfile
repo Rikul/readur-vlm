@@ -1,5 +1,5 @@
 # --- Frontend build stage ---
-FROM node:24-bookworm as frontend-builder
+FROM node:24-bookworm AS frontend-builder
 
 WORKDIR /frontend
 COPY frontend/package*.json ./
@@ -7,27 +7,38 @@ RUN npm install
 COPY frontend ./
 RUN npm run build
 
-# --- Backend build stage ---
-FROM rust:1.99-bookworm as backend-builder
+# --- Backend build stages ---
+# cargo-chef splits the build: dependencies compile in a layer keyed only on
+# Cargo.toml/Cargo.lock (recipe.json), so a change to src/ reuses it from the
+# layer cache and recompiles just this crate.
+FROM rust:1.99-bookworm AS chef
 
-# Install system dependencies for OCR and PDF processing
-RUN apt-get update && apt-get install -y \
-    tesseract-ocr \
-    tesseract-ocr-all \
+# Only what the build links against: tesseract and leptonica headers for the
+# OCR bindings, and clang for bindgen. The OCR programs and language data are
+# runtime dependencies, installed in the runtime stage.
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libtesseract-dev \
     libleptonica-dev \
     pkg-config \
     libclang-dev \
     clang \
-    poppler-utils \
-    ocrmypdf \
     && rm -rf /var/lib/apt/lists/*
+RUN cargo install cargo-chef --locked --version 0.1.78
 
 WORKDIR /app
+
+FROM chef AS planner
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS backend-builder
+COPY --from=planner /app/recipe.json recipe.json
+RUN cargo chef cook --release --bin readur --recipe-path recipe.json
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY migrations ./migrations
-RUN cargo build --release
+RUN cargo build --release --bin readur
 
 # --- Runtime stage ---
 FROM debian:bookworm-slim
