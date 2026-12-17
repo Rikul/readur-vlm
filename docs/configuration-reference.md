@@ -149,8 +149,6 @@ Related API behavior:
 | `OCR_OEM` | Integer | `1` | Tesseract OCR engine mode | No |
 | `TESSERACT_DATA_PATH` | String | `/usr/share/tesseract-ocr/4.00/tessdata` | Tesseract data directory | No |
 
-> **Vision-LLM OCR** is configured by admins under **Settings → Vision model** (API URL, model, API key, file types, timeout, concurrent requests and prompt), not through environment variables. Changes apply to the next document without a restart; the former `LLM_OCR*` variables are ignored.
-
 ### Database Configuration
 
 | Variable | Type | Default | Description | Required |
@@ -433,6 +431,7 @@ Some settings can be changed at runtime without restart:
 - Rate limits
 - Feature flags
 - Notification settings
+- Vision model OCR (Settings → Vision model): API URL, model, API key, files sent to the model, timeout per page, concurrent requests and prompt. Configured only here, through `GET`/`PUT /api/settings/vision`; the API key is write-only
 
 Access via API:
 ```bash

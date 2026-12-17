@@ -83,8 +83,6 @@ See the [Configuration Reference](configuration-reference.md#security-and-access
 | `AUTO_ROTATE_IMAGES` | `true` | Automatically rotate images for better OCR |
 | `ENABLE_IMAGE_PREPROCESSING` | `true` | Apply image enhancement before OCR |
 
-> **Vision-LLM OCR** is configured by admins under **Settings → Vision model** (API URL, model, API key, file types, timeout, concurrent requests and prompt), not through environment variables. Changes apply to the next document without a restart; the former `LLM_OCR*` variables are ignored.
-
 ### Search & Performance
 
 | Variable | Default | Description |
@@ -226,6 +224,23 @@ Settings configurable via web interface:
 - File type restrictions
 - OCR processing options
 - Data retention policies
+
+### Vision Model (admin only)
+
+OCR through a vision language model is configured only in the web interface, under **Settings → Vision model**; there are no environment variables for it. Readur sends PDF pages and images to an OpenAI-compatible API (Ollama, vLLM, LM Studio, OpenAI, OpenRouter, ...) and falls back to Tesseract when the model fails or times out.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| Use the vision model for OCR | off | Turn vision-model OCR on or off |
+| API URL | - | Base URL of the API, e.g. `http://ollama:11434/v1` (required to turn it on) |
+| Model | - | A model that accepts images, e.g. `qwen2.5vl:7b` (required to turn it on) |
+| API key | - | Bearer token, if the API needs one. Stored server-side and never shown again; re-enter it when changing the API URL |
+| Files sent to the model | Images and PDFs | `Images only` keeps PDFs on the standard pipeline |
+| Timeout per page | `120` s | Tesseract takes over when a page takes longer |
+| Concurrent requests | `2` | Requests in flight at once across all OCR jobs; match what the server can run in parallel (e.g. `OLLAMA_NUM_PARALLEL`) |
+| Prompt | built-in | Transcription prompt sent with each page |
+
+Changes apply to the next document without a restart.
 
 ## Database Tuning
 
