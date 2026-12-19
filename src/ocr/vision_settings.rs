@@ -187,7 +187,7 @@ impl From<&VisionOcrSettings> for VisionOcrSettingsResponse {
 }
 
 /// `PUT /api/settings/vision`: the complete settings.
-#[derive(Debug, Deserialize, utoipa::ToSchema, TS)]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema, TS)]
 #[ts(export)]
 pub struct UpdateVisionOcrSettings {
     pub enabled: bool,

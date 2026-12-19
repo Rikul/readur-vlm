@@ -114,7 +114,7 @@ export function ConnectionForm({ values, onSave }: FormProps) {
 
   const url = apiUrl ?? values.api_url;
   const name = model ?? values.model;
-  const dirty = url !== values.api_url || name !== values.model || apiKey !== '';
+  const dirty = url !== values.api_url || name !== values.model || apiKey.trim() !== '';
   const reset = () => {
     setApiUrl(null);
     setModel(null);

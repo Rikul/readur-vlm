@@ -80,6 +80,15 @@ describe('VisionSection', () => {
     expect(lastPut()[1]).toMatchObject({ api_key: 'sk-new' });
   });
 
+  it('does not treat a whitespace-only key as a change', async () => {
+    const user = userEvent.setup();
+    renderSettings(<VisionSection />);
+    await openGroup(user, 'Connection');
+    await user.type(screen.getByLabelText('API key'), '   ');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove stored key' })).toBeInTheDocument();
+  });
+
   it('runs overlapping saves in order so the later one keeps the earlier change', async () => {
     const user = userEvent.setup();
     let release: () => void = () => undefined;
