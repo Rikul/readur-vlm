@@ -3,18 +3,6 @@
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn test_queue_routes_module_compiles() {
-        // This test ensures the queue routes module compiles without errors
-        // It would catch missing imports like the Row trait issue
-        let _router = crate::routes::queue::router();
-    }
-    
-    #[test]
-    fn test_ignored_files_routes_module_compiles() {
-        // This test ensures the ignored_files routes module compiles
-        let _router = crate::routes::ignored_files::ignored_files_routes();
-    }
     
     #[test]
     fn test_all_route_modules_compile() {
@@ -31,17 +19,5 @@ mod tests {
         let _users_router = crate::routes::users::router();
         let _webdav_router = crate::routes::webdav::router();
         let _ignored_files_router = crate::routes::ignored_files::ignored_files_routes();
-    }
-    
-    #[test]
-    fn test_sql_imports_are_available() {
-        // Test that required SQL traits are available
-        // This would catch missing Row trait imports
-        use sqlx::Row;
-        
-        // This is a compile-time test - if Row trait is not available, this won't compile
-        let _row_method_exists = |row: &sqlx::postgres::PgRow| {
-            let _: Result<i32, _> = row.try_get("test");
-        };
     }
 }

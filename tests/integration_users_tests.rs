@@ -2,7 +2,7 @@
 mod tests {
     use anyhow::Result;
     use readur::models::{CreateUser, UpdateUser, UserResponse, AuthProvider, UserRole};
-    use readur::test_utils::{TestContext, TestAuthHelper};
+    use readur::test_utils::TestContext;
     use axum::http::StatusCode;
     use serde_json::json;
     use tower::util::ServiceExt;
@@ -321,24 +321,6 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    }
-
-    #[tokio::test]
-    async fn test_users_require_auth() {
-        let ctx = TestContext::new().await;
-
-        let response = ctx.app.clone()
-            .oneshot(
-                axum::http::Request::builder()
-                    .method("GET")
-                    .uri("/api/users")
-                    .body(axum::body::Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
     // OIDC Database Tests

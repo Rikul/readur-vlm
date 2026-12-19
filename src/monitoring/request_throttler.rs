@@ -49,7 +49,6 @@ impl RequestThrottler {
 
         Ok(ThrottlePermit {
             _permit: permit,
-            throttler_name: self.name.clone(),
         })
     }
 
@@ -67,7 +66,6 @@ impl RequestThrottler {
 /// A permit that must be held while processing
 pub struct ThrottlePermit {
     _permit: tokio::sync::OwnedSemaphorePermit,
-    throttler_name: String,
 }
 
 impl Drop for ThrottlePermit {
@@ -99,7 +97,6 @@ impl std::error::Error for ThrottleError {}
 /// Batch processor for handling high-volume operations
 pub struct BatchProcessor<T> {
     batch_size: usize,
-    flush_interval: Duration,
     processor: Box<dyn Fn(Vec<T>) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> + Send + Sync>,
 }
 
@@ -107,7 +104,7 @@ impl<T: Send + Clone + 'static> BatchProcessor<T> {
     /// Create a new batch processor
     pub fn new<F, Fut>(
         batch_size: usize,
-        flush_interval_seconds: u64,
+        _flush_interval_seconds: u64,
         processor: F,
     ) -> Self
     where
@@ -116,7 +113,6 @@ impl<T: Send + Clone + 'static> BatchProcessor<T> {
     {
         Self {
             batch_size,
-            flush_interval: Duration::from_secs(flush_interval_seconds),
             processor: Box::new(move |items| Box::pin(processor(items))),
         }
     }
@@ -142,7 +138,6 @@ impl<T: Send + Clone + 'static> BatchProcessor<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::time::sleep;
 
     #[tokio::test]
     async fn test_throttler_basic() {

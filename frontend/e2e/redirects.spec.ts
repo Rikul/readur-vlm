@@ -5,14 +5,18 @@ const LEGACY: { from: string; to: RegExp; heading: string | null }[] = [
   { from: '/', to: /\/home$/, heading: null },
   { from: '/board', to: /\/home$/, heading: null },
   { from: '/dashboard', to: /\/home$/, heading: null },
-  { from: '/upload', to: /\/intake\?section=upload$/, heading: 'Intake' },
-  { from: '/watch', to: /\/sources\?section=watch$/, heading: 'Sources' },
-  { from: '/intake?section=connections', to: /\/sources\?section=connections$/, heading: 'Sources' },
-  { from: '/documents/management', to: /\/intake\?section=attention$/, heading: 'Intake' },
-  { from: '/ignored-files', to: /\/intake\?section=ignored$/, heading: 'Intake' },
   { from: '/labels', to: /\/settings\/labels$/, heading: 'Settings' },
   { from: '/debug', to: /\/settings\/debug$/, heading: 'Settings' },
   { from: '/profile', to: /\/settings\/account$/, heading: 'Settings' },
+];
+
+/** Those that land on a section, whose tab must also be selected. */
+const LEGACY_SECTIONS: { from: string; to: RegExp; heading: string; tab: RegExp }[] = [
+  { from: '/upload', to: /\/intake\?section=upload$/, heading: 'Intake', tab: /^Add documents/ },
+  { from: '/watch', to: /\/sources\?section=watch$/, heading: 'Sources', tab: /^Watch folder/ },
+  { from: '/intake?section=connections', to: /\/sources\?section=connections$/, heading: 'Sources', tab: /^Connections/ },
+  { from: '/documents/management', to: /\/intake\?section=attention$/, heading: 'Intake', tab: /^Needs attention/ },
+  { from: '/ignored-files', to: /\/intake\?section=ignored$/, heading: 'Intake', tab: /^Ignored/ },
 ];
 
 test.describe('Legacy redirects', () => {
@@ -25,16 +29,11 @@ test.describe('Legacy redirects', () => {
     }
   });
 
-  test('the section the redirect picks is selected', async ({ dynamicAdminPage: page }) => {
-    const tabs: [string, RegExp][] = [
-      ['/upload', /^Add documents/],
-      ['/intake?section=connections', /^Connections/],
-      ['/watch', /^Watch folder/],
-      ['/documents/management', /^Needs attention/],
-      ['/ignored-files', /^Ignored/],
-    ];
-    for (const [from, tab] of tabs) {
+  test('each legacy section URL lands there with its tab selected', async ({ dynamicAdminPage: page }) => {
+    for (const { from, to, heading, tab } of LEGACY_SECTIONS) {
       await page.goto(from);
+      await expect(page, `${from} should redirect`).toHaveURL(to);
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       await expect(page.getByRole('tab', { name: tab, selected: true })).toBeVisible();
     }
   });

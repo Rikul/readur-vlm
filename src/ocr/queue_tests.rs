@@ -11,7 +11,10 @@ fn queue_with(max_concurrent_jobs: usize) -> OcrQueueService {
         Database { pool: pool.clone() },
         pool,
         max_concurrent_jobs,
-        Arc::new(crate::services::file_service::FileService::new("/tmp".to_string())),
+        Arc::new(crate::services::file_service::FileService::with_storage(
+            "/tmp".to_string(),
+            Arc::new(crate::storage::local::LocalStorageBackend::new("/tmp".to_string())),
+        )),
         100,
         100,
         300,

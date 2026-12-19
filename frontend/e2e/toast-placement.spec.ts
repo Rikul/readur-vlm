@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import { TIMEOUTS } from './utils/test-data';
 import { TestHelpers } from './utils/test-helpers';
+import { E2ETestAuthHelper, type E2ETestUser } from './utils/test-auth-helper';
 
 /**
  * A toast raised from a SlideOver must not land on the panel's footer: beside the panel on a
@@ -9,11 +10,32 @@ import { TestHelpers } from './utils/test-helpers';
  * is up (a toast under the pointer also pauses its own timer, so it would never go away).
  */
 test.describe('Toast placement with an open SlideOver', () => {
-  async function openFailedDocument(page: Page, name: string): Promise<Locator> {
+  const WIDE = 'toast-wide.pdf';
+  const NARROW = 'toast-narrow.pdf';
+  let user: E2ETestUser;
+
+  // Failing takes up to a worker poll (5s), so both documents fail together, before the tests.
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(TIMEOUTS.ocr + 30000);
+    const page = await browser.newPage();
+    const auth = new E2ETestAuthHelper(page);
+    user = await auth.createTestUser();
+    expect(await auth.loginUser(user.credentials)).toBe(true);
+
     const helpers = new TestHelpers(page);
-    const id = await helpers.uploadBufferViaAPI(name, Buffer.from(`%PDF-1.4\nnot a real pdf ${Math.random()}\n`), 'application/pdf');
-    expect((await helpers.waitForOCRComplete(id)).ocr_status).toBe('failed');
-    await helpers.openIntake('attention');
+    await Promise.all(
+      [WIDE, NARROW].map(async (name) => {
+        const id = await helpers.uploadBufferViaAPI(name, Buffer.from(`%PDF-1.4\nnot a real pdf ${Math.random()}\n`), 'application/pdf');
+        expect((await helpers.waitForOCRComplete(id)).ocr_status).toBe('failed');
+      }),
+    );
+    await page.close();
+  });
+
+  test.use({ testUser: async ({}, use) => use(user) });
+
+  async function openFailedDocument(page: Page, name: string): Promise<Locator> {
+    await new TestHelpers(page).openIntake('attention');
     const grid = page.getByRole('grid', { name: 'Failed documents' });
     await grid.getByRole('row', { name: new RegExp(name.replace('.', '\\.')) }).getByRole('rowheader').click();
     const panel = page.getByRole('dialog', { name });
@@ -52,7 +74,7 @@ test.describe('Toast placement with an open SlideOver', () => {
 
   test('beside the panel on a wide screen', async ({ dynamicUserPage: page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    const panel = await openFailedDocument(page, 'toast-wide.pdf');
+    const panel = await openFailedDocument(page, WIDE);
     await expectFooterClear(page, panel);
 
     // The toasts sit left of the panel.
@@ -63,7 +85,7 @@ test.describe('Toast placement with an open SlideOver', () => {
 
   test('above the footer on a phone', async ({ dynamicUserPage: page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const panel = await openFailedDocument(page, 'toast-narrow.pdf');
+    const panel = await openFailedDocument(page, NARROW);
     await expectFooterClear(page, panel);
   });
 });

@@ -16,15 +16,13 @@
 
 use reqwest::Client;
 use serde_json::{json, Value};
-use std::time::Duration;
 use uuid::Uuid;
 
-use readur::models::{LoginRequest, LoginResponse, UserRole, SourceType};
+use readur::models::{LoginRequest, LoginResponse, UserRole};
 
 fn get_base_url() -> String {
     std::env::var("API_URL").unwrap_or_else(|_| "http://localhost:8000".to_string())
 }
-const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Test client for source management operations
 struct SourceTestClient {

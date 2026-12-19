@@ -5,31 +5,20 @@
 //! Tesseract. The HTTP client, concurrency limit and circuit breaker live in
 //! `super::llm`.
 
-use tracing::{error, info};
-
 use super::enhanced::EnhancedOcrService;
-use super::llm::{LlmOcrClient, LlmOcrConfig};
+use super::llm::{LlmOcrClient, LlmOcrHandle};
 
 impl EnhancedOcrService {
-    pub fn with_llm_ocr(mut self, client: LlmOcrClient) -> Self {
-        self.llm_ocr = Some(client);
-        self
+    /// Always use `client` (tests and one-off services).
+    pub fn with_llm_ocr(self, client: LlmOcrClient) -> Self {
+        self.with_llm_ocr_handle(LlmOcrHandle::new(Some(client)))
     }
 
-    /// Enable LLM OCR from `config` when it is set. If the client cannot be
-    /// built, log it and keep the service on Tesseract only.
-    pub fn with_llm_ocr_config(self, config: Option<&LlmOcrConfig>, worker_id: &str) -> Self {
-        let Some(config) = config else { return self };
-        match LlmOcrClient::new(config.clone()) {
-            Ok(client) => {
-                info!("LLM OCR enabled for worker {} (model '{}')", worker_id, client.model());
-                self.with_llm_ocr(client)
-            }
-            Err(e) => {
-                error!("LLM OCR disabled, using Tesseract only: {}", e);
-                self
-            }
-        }
+    /// Use whatever client `handle` holds when each document starts, so admin
+    /// settings changes apply without rebuilding the service.
+    pub fn with_llm_ocr_handle(mut self, handle: LlmOcrHandle) -> Self {
+        self.llm_ocr = handle;
+        self
     }
 }
 
@@ -48,11 +37,11 @@ mod extraction {
     /// used for Tesseract to keep requests small; vision models downscale anyway.
     const LLM_OCR_PDF_DPI: u32 = 200;
 
-    /// Whether the LLM should get `file_path`: its type is enabled in
-    /// `LLM_OCR_FILE_TYPES` and the endpoint is not marked unresponsive.
+    /// Whether the LLM should get `file_path`: its type is enabled in the
+    /// vision model settings and the endpoint is not marked unresponsive.
     fn llm_should_handle(llm: &LlmOcrClient, file_path: &str, mime_type: &str) -> bool {
         if !llm.handles(mime_type) {
-            debug!("LLM OCR not enabled for {} (LLM_OCR_FILE_TYPES), using the standard pipeline for: {}", mime_type, file_path);
+            debug!("LLM OCR not enabled for {} (vision model file types), using the standard pipeline for: {}", mime_type, file_path);
             return false;
         }
         if !llm.is_available() {
@@ -85,7 +74,8 @@ mod extraction {
         /// disabled, failed, timed out or produced no text, and the caller should
         /// run the Tesseract pipeline instead.
         pub(in crate::ocr) async fn try_llm_ocr(&self, file_path: &str, mime_type: &str, progress_callback: Option<ProgressCallback>) -> Option<OcrResult> {
-            let llm = self.llm_ocr.as_ref()?;
+            let llm = self.llm_ocr.current()?;
+            let llm = &llm;
             if !llm_should_handle(llm, file_path, mime_type) {
                 return None;
             }

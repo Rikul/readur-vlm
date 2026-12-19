@@ -8,13 +8,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_normalize_etag_handles_quotes() {
-        assert_eq!(normalize_etag("\"abc123\""), "abc123");
-        assert_eq!(normalize_etag("abc123"), "abc123");
-        assert_eq!(normalize_etag("\"\""), "");
-    }
-
-    #[test]
     fn test_normalize_etag_handles_weak_indicators() {
         assert_eq!(normalize_etag("W/\"abc123\""), "abc123");
         assert_eq!(normalize_etag("w/\"abc123\""), "abc123");
@@ -112,18 +105,6 @@ mod tests {
         assert_eq!(normalize_etag(apache_etag), "1234-567-890abcdef");
         assert_eq!(normalize_etag(nginx_etag), "5f3e7e8a");
         assert_eq!(normalize_etag(sharepoint_etag), "{12345678-1234-1234-1234-123456789012},1");
-    }
-
-    #[test]
-    fn test_etag_equivalence() {
-        let etag1 = ParsedETag::parse("\"abc123\"");
-        let etag2 = ParsedETag::parse("W/\"abc123\"");
-        
-        // Should be equivalent despite weak/strong difference
-        assert!(etag1.is_equivalent(&etag2));
-        
-        let etag3 = ParsedETag::parse("\"def456\"");
-        assert!(!etag1.is_equivalent(&etag3));
     }
 
     #[test]

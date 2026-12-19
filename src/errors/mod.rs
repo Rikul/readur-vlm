@@ -1,8 +1,4 @@
-use axum::{
-    http::StatusCode,
-    response::IntoResponse,
-};
-use serde_json::json;
+use axum::http::StatusCode;
 use thiserror::Error;
 
 use crate::monitoring::error_management::{
@@ -81,9 +77,6 @@ macro_rules! impl_into_response {
         }
     };
 }
-
-// Re-export the macro for use in other modules
-pub(crate) use impl_into_response;
 
 /// Generic API error for cases where specific error types don't apply
 #[derive(Error, Debug)]

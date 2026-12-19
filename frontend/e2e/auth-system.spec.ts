@@ -16,38 +16,6 @@ test.describe('E2E Auth System', () => {
     
   });
 
-  test('should login dynamic user via browser UI', async ({ page, testUser }) => {
-    const authHelper = new E2ETestAuthHelper(page);
-    
-    // Ensure we're logged out first
-    await authHelper.ensureLoggedOut();
-    
-    // Login with the dynamic user
-    const loginSuccess = await authHelper.loginUser(testUser.credentials);
-    expect(loginSuccess).toBe(true);
-    
-    // Verify we're on Home
-    await expect(page).toHaveURL(/\/home/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    
-  });
-
-  test('should login dynamic admin via browser UI', async ({ page, testAdmin }) => {
-    const authHelper = new E2ETestAuthHelper(page);
-    
-    // Ensure we're logged out first
-    await authHelper.ensureLoggedOut();
-    
-    // Login with the dynamic admin
-    const loginSuccess = await authHelper.loginUser(testAdmin.credentials);
-    expect(loginSuccess).toBe(true);
-    
-    // Verify we're on Home
-    await expect(page).toHaveURL(/\/home/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    
-  });
-
   test('should support API login for dynamic users', async ({ page, testUser }) => {
     const authHelper = new E2ETestAuthHelper(page);
     

@@ -118,14 +118,11 @@ pub struct EnhancedOcrService {
     pub max_pdf_size: u64,
     pub max_office_document_size: u64,
     pub ocr_timeout_seconds: u64,
-    /// When set, PDFs and images go to this LLM before Tesseract; see `super::llm_extraction`.
-    pub llm_ocr: Option<super::llm::LlmOcrClient>,
+    /// PDFs and images go to its LLM client, if any, before Tesseract; see `super::llm_extraction`.
+    pub llm_ocr: super::llm::LlmOcrHandle,
 }
 
 impl EnhancedOcrService {
-    // Security limits for Office document processing
-    const MAX_ENTRY_NAME_LENGTH: usize = 255; // Maximum length of entry names
-
     /// Remove null bytes from text to prevent PostgreSQL errors
     /// This is the ONLY sanitization we do - preserving all other original content
     pub(super) fn remove_null_bytes(text: &str) -> String {
@@ -154,7 +151,7 @@ impl EnhancedOcrService {
             max_pdf_size: max_pdf_size_mb * 1024 * 1024,
             max_office_document_size: max_office_document_size_mb * 1024 * 1024,
             ocr_timeout_seconds,
-            llm_ocr: None,
+            llm_ocr: super::llm::LlmOcrHandle::default(),
         }
     }
     
@@ -180,7 +177,6 @@ impl EnhancedOcrService {
         // Move CPU-intensive OCR operations to blocking thread pool
         let processed_image_path_clone = processed_image_path.clone();
         let settings_clone = settings.clone();
-        let temp_dir = self.temp_dir.clone();
         
         let ocr_result = tokio::task::spawn_blocking(move || -> Result<(String, f32)> {
             // Configure Tesseract with optimal settings
@@ -355,91 +351,6 @@ impl EnhancedOcrService {
               !needs_brightness_fix, !needs_contrast_fix, !needs_noise_fix, !needs_sharpening, user_wants_enhancement, needs_enhancement);
         
         needs_enhancement
-    }
-    
-    /// Build language combination string for Tesseract (e.g., "eng+spa")
-    fn build_language_combination(&self, settings: &Settings) -> String {
-        if settings.preferred_languages.len() > 1 {
-            // Use preferred_languages with primary_language first
-            let mut languages = settings.preferred_languages.clone();
-            
-            // Ensure primary language is first
-            languages.retain(|lang| lang != &settings.primary_language);
-            languages.insert(0, settings.primary_language.clone());
-            
-            // Join with + for Tesseract multi-language format
-            languages.join("+")
-        } else if !settings.preferred_languages.is_empty() {
-            // Single language from preferred_languages
-            settings.preferred_languages[0].clone()
-        } else {
-            // Fallback to ocr_language field for backward compatibility
-            settings.ocr_language.clone()
-        }
-    }
-
-    /// Configure Tesseract with optimal settings
-    #[cfg(feature = "ocr")]
-    fn configure_tesseract(&self, image_path: &str, settings: &Settings) -> Result<Tesseract> {
-        let language_combination = self.build_language_combination(settings);
-        let mut tesseract = Tesseract::new(None, Some(&language_combination))?;
-        
-        // Set the image
-        tesseract = tesseract.set_image(image_path)?;
-        
-        // Configure Page Segmentation Mode (PSM)
-        let psm = match settings.ocr_page_segmentation_mode {
-            0 => PageSegMode::PsmOsdOnly,
-            1 => PageSegMode::PsmAutoOsd,
-            2 => PageSegMode::PsmAutoOnly,
-            3 => PageSegMode::PsmAuto,
-            4 => PageSegMode::PsmSingleColumn,
-            5 => PageSegMode::PsmSingleBlockVertText,
-            6 => PageSegMode::PsmSingleBlock,
-            7 => PageSegMode::PsmSingleLine,
-            8 => PageSegMode::PsmSingleWord,
-            9 => PageSegMode::PsmCircleWord,
-            10 => PageSegMode::PsmSingleChar,
-            11 => PageSegMode::PsmSparseText,
-            12 => PageSegMode::PsmSparseTextOsd,
-            13 => PageSegMode::PsmRawLine,
-            _ => PageSegMode::PsmAuto, // Default fallback
-        };
-        tesseract.set_page_seg_mode(psm);
-        
-        // Configure OCR Engine Mode (OEM)
-        let _oem = match settings.ocr_engine_mode {
-            0 => OcrEngineMode::TesseractOnly,
-            1 => OcrEngineMode::LstmOnly,
-            2 => OcrEngineMode::TesseractLstmCombined,
-            3 => OcrEngineMode::Default,
-            _ => OcrEngineMode::Default, // Default fallback
-        };
-        
-        // Note: set_engine_mode may not be available in the current tesseract crate version
-        // We'll configure this differently if needed
-        
-        // Basic configuration - skip advanced settings that might cause issues
-        // Only set essential variables that are widely supported
-        
-        Ok(tesseract)
-    }
-    
-    /// Calculate overall confidence score using Tesseract's mean confidence
-    #[cfg(feature = "ocr")]
-    fn calculate_overall_confidence(&self, tesseract: &mut Tesseract) -> Result<f32> {
-        // Use Tesseract's built-in mean confidence calculation
-        let confidence = tesseract.mean_text_conf();
-        
-        // Convert from i32 to f32 and ensure it's within valid range
-        let confidence_f32 = confidence as f32;
-        
-        // Clamp confidence to valid range (0.0 to 100.0)
-        let clamped_confidence = confidence_f32.max(0.0).min(100.0);
-        
-        debug!("Tesseract confidence: {} -> {:.1}%", confidence, clamped_confidence);
-        
-        Ok(clamped_confidence)
     }
     
     /// Detect and correct image orientation
@@ -867,7 +778,7 @@ impl EnhancedOcrService {
     
     /// Sharpen blurry images
     #[cfg(feature = "ocr")]
-    fn sharpen_image(&self, img: ImageBuffer<Luma<u8>, Vec<u8>>, settings: &Settings) -> Result<ImageBuffer<Luma<u8>, Vec<u8>>> {
+    fn sharpen_image(&self, img: ImageBuffer<Luma<u8>, Vec<u8>>, _settings: &Settings) -> Result<ImageBuffer<Luma<u8>, Vec<u8>>> {
         let (width, height) = img.dimensions();
         let mut sharpened = ImageBuffer::new(width, height);
         
@@ -1099,7 +1010,7 @@ impl EnhancedOcrService {
     
     /// Extract text from PDF using OCR (ocrmypdf) for image-based or poor-quality PDFs
     #[cfg(feature = "ocr")]
-    async fn extract_text_from_pdf_with_ocr(&self, file_path: &str, settings: &Settings, start_time: std::time::Instant) -> Result<OcrResult> {
+    async fn extract_text_from_pdf_with_ocr(&self, file_path: &str, _settings: &Settings, start_time: std::time::Instant) -> Result<OcrResult> {
         info!("Starting OCR extraction for PDF: {}", file_path);
         
         // Check if ocrmypdf is available
@@ -1517,7 +1428,7 @@ impl EnhancedOcrService {
     }
 
     /// Extract text from Office documents (DOCX, DOC, Excel) using XML extraction
-    pub async fn extract_text_from_office(&self, file_path: &str, mime_type: &str, settings: &Settings) -> Result<OcrResult> {
+    pub async fn extract_text_from_office(&self, file_path: &str, mime_type: &str, _settings: &Settings) -> Result<OcrResult> {
         let start_time = std::time::Instant::now();
         info!("Extracting text from Office document: {} (type: {})", file_path, mime_type);
         

@@ -19,8 +19,9 @@ fn create_test_webdav_service() -> WebDAVService {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_empty_directory_tracking() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test completely empty directory
     let empty_files: Vec<FileIngestionInfo> = vec![];
@@ -52,6 +53,7 @@ async fn test_empty_directory_tracking() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_directory_only_structure() {
     let service = create_test_webdav_service();
     
@@ -136,6 +138,7 @@ async fn test_directory_only_structure() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_very_deep_nesting() {
     let service = create_test_webdav_service();
     
@@ -288,6 +291,7 @@ async fn test_very_deep_nesting() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_special_characters_in_paths() {
     let service = create_test_webdav_service();
     
@@ -646,7 +650,7 @@ async fn test_etag_parser_equivalence_and_comparison() {
 
 #[tokio::test]
 async fn test_malformed_xml_responses() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test various malformed XML responses
     let malformed_xml_cases = vec![
@@ -718,6 +722,7 @@ async fn test_malformed_xml_responses() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_large_directory_structures() {
     let service = create_test_webdav_service();
     

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use uuid::Uuid;
 
-use readur::models::{LoginRequest, LoginResponse, UserRole, DocumentResponse};
+use readur::models::{LoginRequest, LoginResponse, UserRole};
 use readur::routes::documents::types::{DocumentUploadResponse, PaginatedDocumentsResponse};
 
 fn get_base_url() -> String {
@@ -239,30 +239,12 @@ impl OCRQueueTestClient {
                 }
             }
             
-            sleep(Duration::from_millis(1000)).await; // Check every second for multiple docs
+            sleep(Duration::from_millis(250)).await;
         }
         
         Ok(completed_status)
     }
     
-    /// Get all documents for the user
-    async fn get_documents(&self) -> Result<Vec<DocumentResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        let token = self.token.as_ref().ok_or("Not authenticated")?;
-        
-        let response = self.client
-            .get(&format!("{}/api/documents", get_base_url()))
-            .header("Authorization", format!("Bearer {}", token))
-            .send()
-            .await?;
-        
-        if !response.status().is_success() {
-            return Err(format!("Get documents failed: {}", response.text().await?).into());
-        }
-        
-        let paginated_response: PaginatedDocumentsResponse = response.json().await?;
-        let documents = paginated_response.documents;
-        Ok(documents)
-    }
 }
 
 impl Clone for OCRQueueTestClient {
@@ -426,7 +408,7 @@ async fn test_concurrent_ocr_processing() {
         stats_samples.push((processing_start.elapsed(), stats.clone()));
         
         if i < 5 {
-            sleep(Duration::from_secs(3)).await;
+            sleep(Duration::from_millis(250)).await;
         }
     }
     
@@ -509,8 +491,8 @@ async fn test_queue_performance_monitoring() {
     println!("✅ User registered and logged in");
     
     // Monitor queue performance over time
-    let monitoring_duration = Duration::from_secs(30);
-    let sample_interval = Duration::from_secs(5);
+    let sample_count = 6;
+    let sample_interval = Duration::from_millis(250);
     let start_time = Instant::now();
     
     let mut performance_samples = Vec::new();
@@ -522,7 +504,7 @@ async fn test_queue_performance_monitoring() {
     println!("✅ Test document uploaded for performance monitoring");
     
     // Collect performance samples
-    while start_time.elapsed() < monitoring_duration {
+    while performance_samples.len() < sample_count {
         let sample_time = Instant::now();
         
         let stats = client.get_queue_stats().await
@@ -538,7 +520,7 @@ async fn test_queue_performance_monitoring() {
         
         performance_samples.push((start_time.elapsed(), stats, sample_duration));
         
-        if start_time.elapsed() + sample_interval < monitoring_duration {
+        if performance_samples.len() < sample_count {
             sleep(sample_interval).await;
         }
     }

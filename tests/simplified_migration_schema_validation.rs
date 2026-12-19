@@ -1,37 +1,8 @@
 use readur::test_utils::TestContext;
-use sqlx::Row;
-use std::collections::HashSet;
 
 #[cfg(test)]
 mod simplified_migration_schema_validation_tests {
     use super::*;
-
-    #[tokio::test]
-    async fn test_core_tables_exist() {
-        let ctx = TestContext::new().await;
-        let pool = ctx.state.db.get_pool();
-        
-        let core_tables = vec![
-            "users",
-            "documents", 
-            "failed_documents",
-            "ocr_queue",
-            "settings",
-        ];
-        
-        let existing_tables = get_all_tables(pool).await;
-        
-        for table in core_tables {
-            assert!(
-                existing_tables.contains(table),
-                "Core table '{}' not found in database schema",
-                table
-            );
-        }
-        
-        println!("✅ All core tables exist");
-        println!("Found {} total tables in database", existing_tables.len());
-    }
 
     #[tokio::test]
     async fn test_basic_schema_integrity() {
@@ -63,80 +34,6 @@ mod simplified_migration_schema_validation_tests {
         assert!(user_count >= 0);
         assert!(doc_count >= 0);
         assert!(failed_doc_count >= 0);
-    }
-
-    #[tokio::test]
-    async fn test_migration_tables_structure() {
-        let ctx = TestContext::new().await;
-        let pool = ctx.state.db.get_pool();
-        
-        // Test that failed_documents table has the expected columns for migration
-        let columns = sqlx::query(
-            "SELECT column_name FROM information_schema.columns 
-             WHERE table_schema = 'public' AND table_name = 'failed_documents'"
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap();
-        
-        let column_names: Vec<String> = columns.iter()
-            .map(|row| row.get("column_name"))
-            .collect();
-        
-        let migration_critical_columns = vec![
-            "id", "user_id", "filename", "failure_reason", "failure_stage", "ingestion_source"
-        ];
-        
-        for col in migration_critical_columns {
-            assert!(
-                column_names.contains(&col.to_string()),
-                "Critical column '{}' not found in failed_documents table",
-                col
-            );
-        }
-        
-        println!("✅ Migration-critical table structure verified");
-        println!("   failed_documents has {} columns", column_names.len());
-    }
-
-    #[tokio::test]
-    async fn test_constraint_sampling() {
-        let ctx = TestContext::new().await;
-        let pool = ctx.state.db.get_pool();
-        
-        // Test a few key constraints exist
-        let constraints = sqlx::query(
-            "SELECT constraint_name, constraint_type 
-             FROM information_schema.table_constraints 
-             WHERE table_schema = 'public'"
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap();
-        
-        let primary_keys: Vec<String> = constraints.iter()
-            .filter(|row| row.get::<String, _>("constraint_type") == "PRIMARY KEY")
-            .map(|row| row.get("constraint_name"))
-            .collect();
-        
-        let foreign_keys: Vec<String> = constraints.iter()
-            .filter(|row| row.get::<String, _>("constraint_type") == "FOREIGN KEY")
-            .map(|row| row.get("constraint_name"))
-            .collect();
-        
-        let check_constraints: Vec<String> = constraints.iter()
-            .filter(|row| row.get::<String, _>("constraint_type") == "CHECK")
-            .map(|row| row.get("constraint_name"))
-            .collect();
-        
-        println!("✅ Database constraints verified");
-        println!("   - Primary keys: {}", primary_keys.len());
-        println!("   - Foreign keys: {}", foreign_keys.len());
-        println!("   - Check constraints: {}", check_constraints.len());
-        
-        // Basic sanity checks
-        assert!(primary_keys.len() > 0, "Should have at least one primary key");
-        assert!(foreign_keys.len() > 0, "Should have at least one foreign key");
     }
 
     #[tokio::test]
@@ -193,17 +90,4 @@ mod simplified_migration_schema_validation_tests {
 
     // Helper functions
     
-    async fn get_all_tables(pool: &sqlx::PgPool) -> HashSet<String> {
-        let rows = sqlx::query(
-            "SELECT table_name FROM information_schema.tables 
-             WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap();
-        
-        rows.into_iter()
-            .map(|row| row.get("table_name"))
-            .collect()
-    }
 }

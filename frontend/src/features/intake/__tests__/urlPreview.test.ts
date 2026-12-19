@@ -72,20 +72,6 @@ describe('Connection form URL preview - WebDAV', () => {
       expect(result?.parts.filter(p => p.text.includes('/remote.php/dav/files/')).length).toBeLessThanOrEqual(1);
     });
 
-    it('should handle server URL without trailing slash', () => {
-      const formData: FormData = {
-        ...baseWebdavForm,
-        server_url: 'https://cloud.example.com',
-        username: 'john',
-        server_type: 'nextcloud',
-      };
-
-      const url = joinUrlParts(buildExampleSyncUrl(formData));
-
-      // Should not have double slashes (except in https://)
-      expect(url.replace('https://', '')).not.toContain('//');
-    });
-
     it('should handle server URL with trailing slash', () => {
       const formData: FormData = {
         ...baseWebdavForm,

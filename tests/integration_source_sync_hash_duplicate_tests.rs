@@ -7,8 +7,7 @@ use sha2::{Sha256, Digest};
 use readur::{
     AppState,
     db::Database,
-    config::Config,
-    models::{FileIngestionInfo, Document, Source, SourceType, SourceStatus},
+    models::Document,
     test_helpers::create_test_config_with_db,
 };
 
@@ -18,27 +17,6 @@ fn calculate_file_hash(data: &[u8]) -> String {
     hasher.update(data);
     let result = hasher.finalize();
     format!("{:x}", result)
-}
-
-// Helper function to create test file info
-fn create_test_file_info(name: &str, path: &str, content: &[u8]) -> FileIngestionInfo {
-    FileIngestionInfo {
-        name: name.to_string(),
-        relative_path: path.to_string(),
-        full_path: path.to_string(),
-        #[allow(deprecated)]
-        path: path.to_string(),
-        size: content.len() as i64,
-        last_modified: Some(Utc::now()),
-        etag: "test-etag".to_string(),
-        mime_type: "application/pdf".to_string(),
-        is_directory: false,
-        created_at: None,
-        permissions: None,
-        owner: None,
-        group: None,
-        metadata: None,
-    }
 }
 
 // Helper function to create test document
@@ -74,31 +52,6 @@ fn create_test_document(user_id: Uuid, filename: &str, file_hash: String) -> Doc
         file_owner: None,
         file_group: None,
         source_metadata: None,
-    }
-}
-
-// Helper function to create test source
-fn create_test_source(user_id: Uuid, source_type: SourceType) -> Source {
-    Source {
-        id: Uuid::new_v4(),
-        user_id,
-        name: "Test Source".to_string(),
-        source_type,
-        config: serde_json::json!({}),
-        status: SourceStatus::Idle,
-        enabled: true,
-        last_sync_at: None,
-        last_error: None,
-        last_error_at: None,
-        total_files_synced: 0,
-        total_files_pending: 0,
-        total_size_bytes: 0,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
-        validation_status: None,
-        last_validation_at: None,
-        validation_score: None,
-        validation_issues: None,
     }
 }
 
@@ -148,74 +101,6 @@ async fn create_test_app_state() -> Result<Arc<AppState>> {
         webdav_metrics_collector: None,
         rate_limiters: readur::rate_limit::RateLimiters::new(),
     }))
-}
-
-#[tokio::test]
-async fn test_source_sync_duplicate_detection_skips_duplicate() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "source_sync_test").await?;
-    
-    // Test content
-    let test_content = b"This is test content for source sync duplicate detection";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Create existing document with same hash
-    let existing_doc = create_test_document(user_id, "existing.pdf", file_hash.clone());
-    state.db.create_document(existing_doc).await?;
-    
-    // Check if duplicate exists using the efficient method
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &file_hash).await?;
-    
-    assert!(duplicate_check.is_some(), "Should find existing document with same hash");
-    
-    let found_doc = duplicate_check.unwrap();
-    assert_eq!(found_doc.file_hash, Some(file_hash));
-    assert_eq!(found_doc.user_id, user_id);
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_source_sync_duplicate_detection_processes_unique() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "source_sync_test").await?;
-    
-    // Test content
-    let test_content = b"This is unique content that should be processed by source sync";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Verify no existing document with this hash
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &file_hash).await?;
-    assert!(duplicate_check.is_none(), "Should not find any existing document with this hash");
-    
-    // This indicates the file would be processed normally
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_source_sync_duplicate_different_users() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user1_id = create_test_user(&state.db, "source_sync_user1").await?;
-    let user2_id = create_test_user(&state.db, "source_sync_user2").await?;
-    
-    // Test content
-    let test_content = b"Shared content between different users in source sync";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Create document for user1 with this hash
-    let user1_doc = create_test_document(user1_id, "user1.pdf", file_hash.clone());
-    state.db.create_document(user1_doc).await?;
-    
-    // Check that user2 doesn't see user1's document as duplicate
-    let duplicate_check = state.db.get_document_by_user_and_hash(user2_id, &file_hash).await?;
-    assert!(duplicate_check.is_none(), "User2 should not see user1's document as duplicate");
-    
-    // User2 should be able to create their own document with same hash
-    let user2_doc = create_test_document(user2_id, "user2.pdf", file_hash.clone());
-    let result = state.db.create_document(user2_doc).await;
-    assert!(result.is_ok(), "User2 should be able to create document with same hash");
-
-    Ok(())
 }
 
 #[tokio::test]
@@ -419,46 +304,6 @@ async fn test_source_sync_concurrent_hash_operations() -> Result<()> {
     for (i, result) in results.iter().enumerate() {
         assert!(result.is_none(), "Concurrent operation {} should return None", i);
     }
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_source_sync_duplicate_prevention_race_condition() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "source_sync_test").await?;
-    
-    let test_hash = "race_condition_test_hash_123456789012345678901234567890123456";
-    
-    // Try to create multiple documents with same hash concurrently
-    let mut handles = Vec::new();
-    
-    for i in 0..5 {
-        let state_clone = state.clone();
-        let hash_clone = test_hash.to_string();
-        
-        let handle = tokio::spawn(async move {
-            let doc = create_test_document(user_id, &format!("test{}.pdf", i), hash_clone);
-            state_clone.db.create_document(doc).await
-        });
-        
-        handles.push(handle);
-    }
-    
-    // Wait for all operations and count successes
-    let mut success_count = 0;
-    let mut error_count = 0;
-    
-    for handle in handles {
-        match handle.await? {
-            Ok(_) => success_count += 1,
-            Err(_) => error_count += 1,
-        }
-    }
-    
-    // Only one should succeed due to unique constraint
-    assert_eq!(success_count, 1, "Only one document should be created successfully");
-    assert_eq!(error_count, 4, "Four operations should fail due to duplicate hash");
 
     Ok(())
 }

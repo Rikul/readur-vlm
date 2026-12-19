@@ -3,7 +3,6 @@ use std::env;
 
 use crate::models::S3SourceConfig;
 
-mod llm_ocr;
 mod parsing;
 use parsing::{env_flag, env_list, normalize_cors_origin, parse_force_path_style, read_jwt_setting, s3_storage_enabled};
 pub use parsing::{validate_jwt_secret, DEFAULT_FILE_STABILITY_CHECK_MS, DEFAULT_WATCH_INTERVAL_SECONDS, MIN_JWT_SECRET_BYTES};
@@ -29,8 +28,6 @@ pub struct Config {
     pub max_file_size_mb: u64,
     pub max_pdf_size_mb: u64,
     pub max_office_document_size_mb: u64,
-    /// Vision-LLM OCR, set when `LLM_OCR=true`. Tesseract remains the fallback.
-    pub llm_ocr: Option<crate::ocr::llm::LlmOcrConfig>,
 
     // Performance
     pub memory_limit_mb: usize,
@@ -545,7 +542,6 @@ impl Config {
             },
 
             // Performance Configuration
-            llm_ocr: llm_ocr::from_env()?,
             memory_limit_mb: {
                 match env::var("MEMORY_LIMIT_MB") {
                     Ok(val) => match val.parse::<usize>() {
@@ -796,7 +792,9 @@ impl Config {
         println!("📏 Max file size: {}MB", config.max_file_size_mb);
         println!("📄 Max PDF size: {}MB", config.max_pdf_size_mb);
         println!("📑 Max Office document size: {}MB", config.max_office_document_size_mb);
-        llm_ocr::print_summary(config.llm_ocr.as_ref());
+        if env::vars_os().any(|(name, _)| name.to_string_lossy().starts_with("LLM_OCR")) {
+            println!("⚠️  LLM_OCR* environment variables are ignored; configure the vision model under Settings > Vision model");
+        }
         println!("💾 Memory limit: {}MB", config.memory_limit_mb);
         
         // Warning checks

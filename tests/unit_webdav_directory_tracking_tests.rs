@@ -237,7 +237,7 @@ fn mock_nested_directory_files() -> Vec<FileIngestionInfo> {
 
 #[tokio::test]
 async fn test_parse_directory_etag() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test parsing a simple directory ETag response
     let xml_response = mock_directory_etag_response("test-etag-123");
@@ -249,7 +249,7 @@ async fn test_parse_directory_etag() {
 
 #[tokio::test]
 async fn test_parse_directory_etag_with_quotes() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test ETag normalization (removing quotes)
     let xml_response = r#"<?xml version="1.0"?>
@@ -275,7 +275,7 @@ async fn test_parse_directory_etag_with_quotes() {
 
 #[tokio::test]
 async fn test_parse_directory_etag_weak_etag() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test weak ETag normalization
     let xml_response = r#"<?xml version="1.0"?>
@@ -322,6 +322,7 @@ async fn test_is_direct_child() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_track_subdirectories_recursively_structure() {
     // This test verifies the directory extraction logic without database operations
     let files = mock_nested_directory_files();
@@ -367,6 +368,7 @@ async fn test_track_subdirectories_recursively_structure() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_direct_file_counting() {
     let service = create_test_webdav_service();
     let files = mock_nested_directory_files();
@@ -407,6 +409,7 @@ async fn test_direct_file_counting() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_direct_subdirectory_counting() {
     let service = create_test_webdav_service();
     let files = mock_nested_directory_files();
@@ -437,6 +440,7 @@ async fn test_direct_subdirectory_counting() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_size_calculation_per_directory() {
     let service = create_test_webdav_service();
     let files = mock_nested_directory_files();

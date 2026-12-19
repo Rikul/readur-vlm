@@ -14,8 +14,7 @@ mod tests {
     use anyhow::Result;
     use readur::test_utils::TestContext;
     use readur::models::{
-        CreateSourceScanFailure, ErrorSourceType, SourceErrorType, 
-        SourceErrorSeverity, ListFailuresQuery, SourceScanFailure
+        CreateSourceScanFailure, ErrorSourceType, SourceErrorType, ListFailuresQuery
     };
     use uuid::Uuid;
     use serde_json::json;

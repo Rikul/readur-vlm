@@ -360,7 +360,7 @@ impl SourceErrorTracker {
         &self,
         user_id: Uuid,
         failure_id: Uuid,
-        request: RetryFailureRequest,
+        _request: RetryFailureRequest,
     ) -> Result<bool> {
         if let Some(failure) = self.db.get_source_scan_failure(user_id, failure_id).await? {
             let success = self.db.reset_source_scan_failure(
@@ -679,6 +679,7 @@ impl SourceErrorTracker {
 }
 
 /// Extension trait for services to add error tracking capabilities
+#[allow(async_fn_in_trait)] // nothing needs these futures to be Send
 pub trait SourceServiceErrorTracking {
     /// Track an error that occurred during operation
     async fn track_error(

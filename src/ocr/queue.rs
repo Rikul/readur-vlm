@@ -55,7 +55,8 @@ pub struct OcrQueueService {
     max_pdf_size_mb: u64,
     max_office_document_size_mb: u64,
     ocr_timeout_seconds: u64,
-    llm_ocr: Option<crate::ocr::llm::LlmOcrConfig>,
+    llm_ocr: crate::ocr::llm::LlmOcrHandle,
+    llm_ocr_applied: Arc<tokio::sync::Mutex<Option<Option<DateTime<Utc>>>>>,
 }
 
 impl OcrQueueService {
@@ -93,14 +94,9 @@ impl OcrQueueService {
             max_pdf_size_mb,
             max_office_document_size_mb,
             ocr_timeout_seconds,
-            llm_ocr: None,
+            llm_ocr: crate::ocr::llm::LlmOcrHandle::default(),
+            llm_ocr_applied: Arc::default(),
         }
-    }
-
-    /// OCR documents with a vision LLM first, falling back to Tesseract.
-    pub fn with_llm_ocr(mut self, llm_ocr: Option<crate::ocr::llm::LlmOcrConfig>) -> Self {
-        self.llm_ocr = llm_ocr;
-        self
     }
     
 
@@ -712,7 +708,8 @@ impl OcrQueueService {
             self.max_pdf_size_mb,
             self.max_office_document_size_mb,
             self.ocr_timeout_seconds,
-        ).with_llm_ocr_config(self.llm_ocr.as_ref(), &self.worker_id));
+        ).with_llm_ocr_handle(self.llm_ocr.clone()));
+        self.start_llm_ocr_settings_refresh().await;
         
         info!(
             "Starting OCR worker {} with {} concurrent jobs",
@@ -819,10 +816,6 @@ impl OcrQueueService {
         info!("Ensured processed images directory exists: {:?}", processed_images_dir);
         
         // Generate a unique filename for the processed image
-        let file_stem = Path::new(processed_image_path)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("processed");
         let extension = Path::new(processed_image_path)
             .extension()
             .and_then(|s| s.to_str())
@@ -1292,6 +1285,9 @@ impl OcrQueueService {
         Ok(())
     }
 }
+
+#[path = "queue_llm.rs"]
+mod llm_settings;
 
 #[cfg(test)]
 #[path = "queue_tests.rs"]

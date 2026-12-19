@@ -1,8 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use readur::db::Database;
     use readur::models::{
-        CreateUser, Document, SearchRequest, SearchMode, 
+        Document, SearchRequest, SearchMode,
         EnhancedDocumentResponse, SearchSnippet, HighlightRange
     };
     use chrono::Utc;
@@ -257,12 +256,6 @@ mod tests {
         assert_eq!(format!("{:?}", phrase), "Phrase");
         assert_eq!(format!("{:?}", fuzzy), "Fuzzy");
         assert_eq!(format!("{:?}", boolean), "Boolean");
-    }
-
-    #[test]
-    fn test_search_mode_default() {
-        let default_mode = SearchMode::default();
-        assert!(matches!(default_mode, SearchMode::Simple));
     }
 
     #[test]

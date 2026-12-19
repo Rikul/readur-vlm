@@ -1,4 +1,3 @@
-use sqlx::PgPool;
 use std::path::Path;
 use std::fs;
 
@@ -27,7 +26,7 @@ mod migration_ordering_tests {
     #[test]
     fn test_migration_files_are_chronologically_ordered() {
         let migration_files = get_migration_files();
-        let mut timestamps: Vec<u64> = migration_files.iter()
+        let timestamps: Vec<u64> = migration_files.iter()
             .map(|f| extract_timestamp(f).parse::<u64>().unwrap())
             .collect();
         
@@ -100,7 +99,7 @@ mod migration_ordering_tests {
 
     #[test]
     fn test_migration_dependencies() {
-        let migration_files = get_migration_files();
+        let _migration_files = get_migration_files();
         let migration_contents = read_all_migrations();
         
         // Check for common dependency patterns

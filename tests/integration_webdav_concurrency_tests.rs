@@ -7,7 +7,7 @@ use readur::{
     models::{CreateWebDAVDirectory, SourceType, SourceStatus, WebDAVSourceConfig, CreateSource},
     test_utils::{TestContext, TestAuthHelper},
     scheduling::source_scheduler::SourceScheduler,
-    services::webdav::{SmartSyncService, WebDAVService, WebDAVConfig, SyncProgress, SyncPhase},
+    services::webdav::SmartSyncService,
 };
 
 /// Helper function to create test setup with database and real components
@@ -54,6 +54,7 @@ async fn create_test_webdav_source(
 
 /// Mock WebDAV service that simulates network operations with controllable delays
 #[derive(Clone)]
+#[allow(dead_code)]
 struct MockWebDAVService {
     delay_ms: u64,
     should_fail: bool,
@@ -69,70 +70,6 @@ impl MockWebDAVService {
         }
     }
 
-    async fn mock_discover_files_and_directories(
-        &self,
-        directory_path: &str,
-        _recursive: bool,
-    ) -> Result<readur::services::webdav::WebDAVDiscoveryResult, anyhow::Error> {
-        // Simulate network delay
-        sleep(Duration::from_millis(self.delay_ms)).await;
-
-        if self.should_fail {
-            return Err(anyhow::anyhow!("Mock WebDAV discovery failed"));
-        }
-
-        // Generate unique ETags for each call to simulate directory changes
-        let etag = {
-            let mut counter = self.etag_counter.lock().unwrap();
-            *counter += 1;
-            format!("mock-etag-{}", *counter)
-        };
-
-        let mock_files = vec![
-            readur::models::FileIngestionInfo {
-                name: format!("test-file-{}.pdf", etag),
-                relative_path: format!("{}/test-file-{}.pdf", directory_path, etag),
-                full_path: format!("{}/test-file-{}.pdf", directory_path, etag),
-                #[allow(deprecated)]
-                path: format!("{}/test-file-{}.pdf", directory_path, etag),
-                size: 1024,
-                mime_type: "application/pdf".to_string(),
-                last_modified: Some(chrono::Utc::now()),
-                etag: etag.clone(),
-                is_directory: false,
-                created_at: Some(chrono::Utc::now()),
-                permissions: Some(0o644),
-                owner: None,
-                group: None,
-                metadata: None,
-            }
-        ];
-
-        let mock_directories = vec![
-            readur::models::FileIngestionInfo {
-                name: "subdir".to_string(),
-                relative_path: format!("{}/subdir", directory_path),
-                full_path: format!("{}/subdir", directory_path),
-                #[allow(deprecated)]
-                path: format!("{}/subdir", directory_path),
-                size: 0,
-                mime_type: "".to_string(),
-                last_modified: Some(chrono::Utc::now()),
-                etag: etag.clone(),
-                is_directory: true,
-                created_at: Some(chrono::Utc::now()),
-                permissions: Some(0o755),
-                owner: None,
-                group: None,
-                metadata: None,
-            }
-        ];
-
-        Ok(readur::services::webdav::WebDAVDiscoveryResult {
-            files: mock_files,
-            directories: mock_directories,
-        })
-    }
 }
 
 /// Test concurrent source scheduler trigger operations
@@ -295,7 +232,7 @@ async fn test_concurrent_smart_sync_evaluations() {
             println!("Smart sync evaluation {} starting", i);
             
             // Create SmartSyncService for this task
-            let smart_sync_service = SmartSyncService::new(state_clone.clone());
+            let _smart_sync_service = SmartSyncService::new(state_clone.clone());
             
             // Mock the WebDAV service call by calling the database methods directly
             // This simulates what would happen during concurrent smart sync evaluations
@@ -629,7 +566,7 @@ async fn test_concurrent_operations_with_partial_failures() {
                 }
                 1 => {
                     // Stop operation (might have nothing to stop)
-                    let result = scheduler_clone.stop_sync(source_id).await;
+                    let _result = scheduler_clone.stop_sync(source_id).await;
                     (i, "stop", true, None) // Always consider stop attempts as successful
                 }
                 2 => {

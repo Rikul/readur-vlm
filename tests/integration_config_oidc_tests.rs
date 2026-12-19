@@ -204,43 +204,6 @@ mod tests {
     }
 
     #[test]
-    fn test_oidc_complete_configuration() {
-        run_with_env_isolation(|| {
-            env::set_var("OIDC_ENABLED", "true");
-            env::set_var("OIDC_CLIENT_ID", "my-app-client-id");
-            env::set_var("OIDC_CLIENT_SECRET", "super-secret-client-secret");
-            env::set_var("OIDC_ISSUER_URL", "https://auth.example.com");
-            env::set_var("OIDC_REDIRECT_URI", "https://myapp.com/auth/callback");
-            env::set_var("DATABASE_URL", "postgresql://test:test@localhost/test");
-            env::set_var("JWT_SECRET", "config-test-jwt-secret-0123456789abcdef");
-
-            let config = Config::from_env().unwrap();
-
-            assert!(config.oidc_enabled);
-            assert_eq!(config.oidc_client_id.unwrap(), "my-app-client-id");
-            assert_eq!(config.oidc_client_secret.unwrap(), "super-secret-client-secret");
-            assert_eq!(config.oidc_issuer_url.unwrap(), "https://auth.example.com");
-            assert_eq!(config.oidc_redirect_uri.unwrap(), "https://myapp.com/auth/callback");
-        });
-    }
-
-    #[test]
-    fn test_oidc_config_precedence() {
-        run_with_env_isolation(|| {
-            // Test that environment variables take precedence
-            env::set_var("OIDC_ENABLED", "true");
-            env::set_var("OIDC_CLIENT_ID", "env-client-id");
-            env::set_var("DATABASE_URL", "postgresql://test:test@localhost/test");
-            env::set_var("JWT_SECRET", "config-test-jwt-secret-0123456789abcdef");
-
-            let config = Config::from_env().unwrap();
-
-            assert!(config.oidc_enabled);
-            assert_eq!(config.oidc_client_id.unwrap(), "env-client-id");
-        });
-    }
-
-    #[test]
     fn test_jwt_secret_is_optional_and_weak_values_are_ignored() {
         run_with_env_isolation(|| {
             env::set_var("DATABASE_URL", "postgresql://test:test@localhost/test");

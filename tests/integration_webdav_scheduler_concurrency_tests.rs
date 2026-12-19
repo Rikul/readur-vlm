@@ -60,7 +60,7 @@ async fn test_concurrent_sync_triggers_same_source() {
     let source = create_test_webdav_source(&state, user_id, "test_source", false).await;
     
     // Create SourceScheduler (this is what the real server uses)
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     // Trigger multiple concurrent syncs for the same source
     let sync_tasks = (0..5).map(|i| {

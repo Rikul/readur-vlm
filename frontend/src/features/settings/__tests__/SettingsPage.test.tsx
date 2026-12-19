@@ -6,6 +6,7 @@ import { plainUser, REDUCED_MOTION, renderSettings } from './settingsTestUtils';
 
 vi.mock('../general/GeneralSection', () => ({ default: () => <p>general body</p> }));
 vi.mock('../ocr/OcrSection', () => ({ default: () => <p>ocr body</p> }));
+vi.mock('../vision/VisionSection', () => ({ default: () => <p>vision body</p> }));
 vi.mock('../users/UsersSection', () => ({ default: () => <p>users body</p> }));
 vi.mock('../server/ServerSection', () => ({ default: () => <p>server body</p> }));
 vi.mock('../apiKeys/ApiKeysSection', () => ({ default: () => <p>api keys body</p> }));
@@ -21,6 +22,7 @@ describe('SettingsPage routing', () => {
     ['/settings', 'general body', 'General'],
     ['/settings/general', 'general body', 'General'],
     ['/settings/ocr', 'ocr body', 'OCR'],
+    ['/settings/vision', 'vision body', 'Vision model'],
     ['/settings/users', 'users body', 'Users'],
     ['/settings/server', 'server body', 'Server'],
     ['/settings/api-keys', 'api keys body', 'API keys'],
@@ -67,7 +69,7 @@ describe('SettingsPage admin gating', () => {
     const names = within(nav())
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(names).toEqual(['General', 'Account', 'OCR', 'Users', 'Server', 'API keys', 'Labels', 'Debug', 'Appearance']);
+    expect(names).toEqual(['General', 'Account', 'OCR', 'Vision model', 'Users', 'Server', 'API keys', 'Labels', 'Debug', 'Appearance']);
   });
 
   it('hides admin-only sections from other users', async () => {
@@ -79,7 +81,7 @@ describe('SettingsPage admin gating', () => {
     expect(names).toEqual(['General', 'Account', 'OCR', 'API keys', 'Labels', 'Appearance']);
   });
 
-  it.each(['users', 'server', 'debug'])('shows "Admins only" for /settings/%s to a non-admin', async (id) => {
+  it.each(['vision', 'users', 'server', 'debug'])('shows "Admins only" for /settings/%s to a non-admin', async (id) => {
     renderSettings(<SettingsPage />, { path: `/settings/${id}`, user: plainUser });
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
     expect(screen.queryByText(`${id} body`)).not.toBeInTheDocument();
@@ -146,7 +148,7 @@ describe('SettingsPage search', () => {
     const field = screen.getByRole('searchbox', { name: 'Search settings' });
     await user.type(field, 'appear');
     await user.keyboard('{Escape}');
-    expect(within(nav()).getAllByRole('link')).toHaveLength(9);
+    expect(within(nav()).getAllByRole('link')).toHaveLength(10);
   });
 });
 

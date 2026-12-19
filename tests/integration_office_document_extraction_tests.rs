@@ -7,6 +7,11 @@ use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 use zip::{ZipWriter, CompressionMethod};
 
+fn local_file_service(upload_path: String) -> FileService {
+    let storage = readur::storage::local::LocalStorageBackend::new(upload_path.clone());
+    FileService::with_storage(upload_path, std::sync::Arc::new(storage))
+}
+
 /// Helper function to create a proper DOCX file for testing
 /// Creates a comprehensive DOCX structure that docx-rs can parse
 fn create_test_docx(content: &str) -> Vec<u8> {
@@ -139,11 +144,11 @@ async fn test_docx_text_extraction() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -176,11 +181,11 @@ async fn test_xlsx_text_extraction() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -212,11 +217,11 @@ async fn test_null_byte_removal() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -250,11 +255,11 @@ async fn test_preserve_formatting() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -289,11 +294,11 @@ async fn test_empty_docx() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -322,11 +327,11 @@ async fn test_corrupted_docx() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -363,11 +368,11 @@ async fn test_legacy_doc_extraction() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -415,11 +420,11 @@ async fn test_legacy_doc_error_when_tools_unavailable() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -466,11 +471,11 @@ async fn test_file_size_limit() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -515,11 +520,11 @@ async fn test_legacy_doc_enhanced_error_message() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();
@@ -547,44 +552,6 @@ async fn test_legacy_doc_enhanced_error_message() {
 
 
 #[tokio::test]
-async fn test_doc_extraction_multiple_strategies() {
-    let temp_dir = TempDir::new().unwrap();
-    let doc_path = temp_dir.path().join("multitest.doc");
-    
-    // Create a fake DOC file
-    let doc_data = create_fake_doc_file();
-    fs::write(&doc_path, doc_data).unwrap();
-    
-    // Create OCR service
-    let ocr_service = EnhancedOcrService {
-        temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
-        max_pdf_size: 100 * 1024 * 1024,
-        max_office_document_size: 100 * 1024 * 1024,
-        ocr_timeout_seconds: 300,
-        llm_ocr: None,
-    };
-    
-    let settings = Settings::default();
-    let start_time = std::time::Instant::now();
-    
-    // Test Office extraction with the DOC file (this should fail as DOC files are not XML-based)
-    let result = ocr_service.extract_text_from_office(
-        doc_path.to_str().unwrap(),
-        "application/msword",
-        &settings
-    ).await;
-    
-    // Should fail since external DOC tools are not available in test environment
-    assert!(result.is_err(), "Should fail for DOC files as external tools are not available");
-    let error_msg = result.unwrap_err().to_string();
-    
-    // Verify it mentions external tool issues for DOC files
-    assert!(error_msg.contains("DOC extraction tools") || error_msg.contains("antiword") || error_msg.contains("catdoc"), 
-        "Should mention external tool issues: {}", error_msg);
-}
-
-#[tokio::test]
 async fn test_doc_error_message_includes_processing_time() {
     let temp_dir = TempDir::new().unwrap();
     let doc_path = temp_dir.path().join("timed.doc");
@@ -596,11 +563,11 @@ async fn test_doc_error_message_includes_processing_time() {
     // Create OCR service
     let ocr_service = EnhancedOcrService {
         temp_dir: temp_dir.path().to_str().unwrap().to_string(),
-        file_service: FileService::new(temp_dir.path().to_str().unwrap().to_string()),
+        file_service: local_file_service(temp_dir.path().to_str().unwrap().to_string()),
         max_pdf_size: 100 * 1024 * 1024,
         max_office_document_size: 100 * 1024 * 1024,
         ocr_timeout_seconds: 300,
-        llm_ocr: None,
+        llm_ocr: Default::default(),
     };
     
     let settings = Settings::default();

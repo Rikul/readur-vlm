@@ -8,6 +8,10 @@
 
 use crate::models::S3SourceConfig;
 
+// Not called directly: depending on aws-config turns on `rt-tokio` in the AWS SDK runtime,
+// which supplies the sleep that client retries and timeouts need.
+#[cfg(feature = "s3")]
+use aws_config as _;
 #[cfg(feature = "s3")]
 use crate::utils::outbound::FilteringResolver;
 #[cfg(feature = "s3")]

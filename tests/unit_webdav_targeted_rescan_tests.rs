@@ -19,8 +19,9 @@ fn create_test_webdav_service() -> WebDAVService {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_discover_files_in_folder_shallow() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Mock XML response for shallow directory scan (Depth: 1)
     let mock_response = r#"<?xml version="1.0"?>
@@ -93,6 +94,7 @@ async fn test_discover_files_in_folder_shallow() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_update_single_directory_tracking() {
     let service = create_test_webdav_service();
     
@@ -189,7 +191,7 @@ async fn test_update_single_directory_tracking() {
 
 #[tokio::test]
 async fn test_targeted_rescan_logic() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test the logic that determines which paths need scanning
     let paths_to_check = vec![
@@ -223,7 +225,7 @@ async fn test_targeted_rescan_logic() {
 
 #[tokio::test]
 async fn test_stale_directory_detection() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test the logic for detecting stale subdirectories
     let parent_path = "/Documents";
@@ -257,7 +259,7 @@ async fn test_stale_directory_detection() {
 
 #[tokio::test]
 async fn test_incremental_sync_logic() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test the change detection logic used in incremental sync
     let watch_folders = vec![
@@ -311,7 +313,7 @@ async fn test_incremental_sync_logic() {
 
 #[tokio::test]
 async fn test_smart_sync_strategy_selection() {
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Test the logic for choosing between different sync strategies
     

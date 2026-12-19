@@ -112,6 +112,8 @@ async fn investigate_empty_content_issue() {
         ("High concurrency", 20),
     ];
     
+    // Upload every batch before waiting: the worker sleeps 5s each time the queue empties.
+    let mut batches = Vec::new();
     for (test_name, doc_count) in test_cases {
         println!("\n📊 TEST: {} ({} documents)", test_name, doc_count);
         println!("{}=", "=".repeat(50));
@@ -140,13 +142,17 @@ async fn investigate_empty_content_issue() {
         let queue_stats = investigator.get_queue_stats().await;
         println!("📊 Queue stats after upload: {}", serde_json::to_string_pretty(&queue_stats).unwrap_or_default());
         
+        batches.push((test_name, doc_count, documents, uploaded_docs));
+    }
+
+    for (test_name, doc_count, documents, uploaded_docs) in batches {
         // Wait for processing with detailed monitoring
-        println!("🔄 Monitoring OCR processing...");
+        println!("🔄 Monitoring OCR processing for {}...", test_name);
         let mut completed_count = 0;
         let process_start = Instant::now();
         
         while completed_count < doc_count && process_start.elapsed() < Duration::from_secs(60) {
-            sleep(Duration::from_secs(2)).await;
+            sleep(Duration::from_millis(250)).await;
             
             let mut current_completed = 0;
             let mut sample_results = Vec::new();

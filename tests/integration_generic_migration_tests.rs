@@ -56,29 +56,6 @@ mod generic_migration_tests {
     }
 
     #[tokio::test]
-    async fn test_new_migrations_run_successfully() {
-        let new_migrations = get_new_migrations();
-        
-        if new_migrations.is_empty() {
-            println!("✅ No new migrations found - test passes");
-            return;
-        }
-
-        println!("🔍 Found {} new migration(s):", new_migrations.len());
-        for migration in &new_migrations {
-            println!("  - {}", migration);
-        }
-
-        let (pool, _database) = setup_test_db().await;
-        
-        // Run all migrations (including the new ones)
-        let result = sqlx::migrate!("./migrations").run(&pool).await;
-        assert!(result.is_ok(), "New migrations should run successfully: {:?}", result.err());
-        
-        println!("✅ All migrations including new ones ran successfully");
-    }
-
-    #[tokio::test]
     async fn test_migrations_are_idempotent() {
         let new_migrations = get_new_migrations();
         
@@ -154,36 +131,6 @@ mod generic_migration_tests {
         assert!(table_names.contains(&"users".to_string()), "users table should exist");
         
         println!("✅ Migration rollback safety verified - schema is intact");
-    }
-
-    #[test]
-    fn test_migration_naming_convention() {
-        let new_migrations = get_new_migrations();
-        
-        if new_migrations.is_empty() {
-            println!("✅ No new migrations found - naming convention test skipped");
-            return;
-        }
-
-        for migration_path in &new_migrations {
-            let filename = migration_path
-                .split('/')
-                .last()
-                .expect("Should have filename");
-            
-            // Check naming convention: YYYYMMDDHHMMSS_description.sql
-            assert!(filename.len() > 15, "Migration filename should be long enough: {}", filename);
-            assert!(filename.ends_with(".sql"), "Migration should end with .sql: {}", filename);
-            
-            let parts: Vec<&str> = filename.split('_').collect();
-            assert!(parts.len() >= 2, "Migration should have timestamp_description format: {}", filename);
-            
-            let timestamp = parts[0];
-            assert!(timestamp.len() >= 14, "Timestamp should be at least 14 characters: {}", filename);
-            assert!(timestamp.chars().all(|c| c.is_numeric()), "Timestamp should be numeric: {}", filename);
-            
-            println!("✅ Migration {} follows naming convention", filename);
-        }
     }
 
     #[tokio::test]

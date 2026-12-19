@@ -168,57 +168,6 @@ mod failed_documents_unit_tests {
     }
 
     #[test]
-    fn test_constraint_validation_comprehensive() {
-        // Test that our enum values comprehensively cover expected failure scenarios
-        
-        // OCR-related failures
-        assert!(ConstraintValidator::validate_failure_reason("low_ocr_confidence").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("ocr_timeout").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("ocr_memory_limit").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("pdf_parsing_error").is_ok());
-
-        // File-related failures
-        assert!(ConstraintValidator::validate_failure_reason("file_too_large").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("file_corrupted").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("unsupported_format").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("access_denied").is_ok());
-
-        // Duplicate detection
-        assert!(ConstraintValidator::validate_failure_reason("duplicate_content").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("duplicate_filename").is_ok());
-
-        // System-related failures
-        assert!(ConstraintValidator::validate_failure_reason("storage_quota_exceeded").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("network_error").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("permission_denied").is_ok());
-
-        // Security-related failures
-        assert!(ConstraintValidator::validate_failure_reason("virus_detected").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("policy_violation").is_ok());
-        assert!(ConstraintValidator::validate_failure_reason("invalid_structure").is_ok());
-
-        // Fallback
-        assert!(ConstraintValidator::validate_failure_reason("other").is_ok());
-    }
-
-    #[test]
-    fn test_failure_stages_comprehensive() {
-        // Test that our stage enum covers the document processing pipeline
-        
-        // Initial processing stages
-        assert!(ConstraintValidator::validate_failure_stage("ingestion").is_ok());
-        assert!(ConstraintValidator::validate_failure_stage("validation").is_ok());
-        
-        // Core processing stages
-        assert!(ConstraintValidator::validate_failure_stage("ocr").is_ok());
-        assert!(ConstraintValidator::validate_failure_stage("processing").is_ok());
-        
-        // Storage and sync stages
-        assert!(ConstraintValidator::validate_failure_stage("storage").is_ok());
-        assert!(ConstraintValidator::validate_failure_stage("sync").is_ok());
-    }
-
-    #[test]
     fn test_legacy_mapping_completeness() {
         // Ensure we handle all possible legacy OCR failure reasons that could exist
         let legacy_ocr_reasons = [

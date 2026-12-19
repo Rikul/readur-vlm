@@ -1050,7 +1050,8 @@
       "ocr": "OCR",
       "server": "Servidor",
       "users": "Usuarios",
-      "account": "Cuenta"
+      "account": "Cuenta",
+      "vision": "Modelo de visión"
     },
     "summary": {
       "advanced": "ventana {{w}} · morfología {{m}} · ecualización {{h}} · guardar imágenes {{s}}",
@@ -1109,6 +1110,47 @@
       "tooManyAttempts": "Demasiados intentos. Inténtalo de nuevo más tarde.",
       "updatePassword": "Actualizar contraseña",
       "wrongCurrentPassword": "La contraseña actual no es correcta"
+    },
+    "vision": {
+      "intro": "Transcribe PDF e imágenes con un modelo de lenguaje con visión a través de una API compatible con OpenAI. Los cambios se aplican al siguiente documento; no hace falta reiniciar.",
+      "enabled": "Usar el modelo de visión para OCR",
+      "enabledHelp": "El modelo transcribe primero los documentos. Si falla o supera el tiempo límite, se usa Tesseract.",
+      "apiUrl": "URL de la API",
+      "apiUrlHelp": "URL base de una API compatible con OpenAI, como Ollama, vLLM u OpenRouter.",
+      "model": "Modelo",
+      "modelHelp": "Un modelo que acepte imágenes.",
+      "apiKey": "Clave de API",
+      "apiKeyStored": "Hay una clave guardada. Déjalo vacío para conservarla.",
+      "apiKeyHelp": "Déjalo vacío si la API no necesita clave.",
+      "removeKey": "Eliminar la clave guardada",
+      "fileTypes": "Archivos enviados al modelo",
+      "fileTypesHelp": "Los demás archivos usan el proceso de OCR estándar.",
+      "fileTypesAll": "Imágenes y PDF",
+      "fileTypesImages": "Solo imágenes",
+      "timeout": "Tiempo límite por página (segundos)",
+      "timeoutHelp": "Si una página tarda más, Tesseract se encarga de ella.",
+      "concurrent": "Solicitudes simultáneas",
+      "concurrentHelp": "Solicitudes enviadas a la vez entre todos los trabajos de OCR. Ajústalo a lo que el servidor puede ejecutar en paralelo.",
+      "prompt": "Prompt",
+      "promptHelp": "Se envía con cada página. Déjalo vacío para usar el prompt integrado.",
+      "useDefaultPrompt": "Usar el prompt integrado",
+      "groups": {
+        "connection": "Conexión",
+        "processing": "Procesamiento",
+        "prompt": "Prompt"
+      },
+      "summary": {
+        "on": "activado · {{model}} en {{host}}",
+        "off": "desactivado · solo Tesseract",
+        "processing": "{{types}} · {{timeout}} s por página · {{requests}} a la vez",
+        "defaultPrompt": "integrado",
+        "customPrompt": "personalizado"
+      },
+      "messages": {
+        "loadFailed": "No se pudo cargar la configuración del modelo de visión",
+        "saveFailed": "No se pudo guardar la configuración del modelo de visión",
+        "saved": "Configuración del modelo de visión guardada"
+      }
     }
   },
   "labels": {

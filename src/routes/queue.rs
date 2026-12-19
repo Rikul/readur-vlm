@@ -6,7 +6,7 @@ use axum::{
     Router,
 };
 use sqlx::Row;
-use std::{sync::Arc, error::Error};
+use std::sync::Arc;
 
 use crate::{auth::AdminUser, AppState};
 

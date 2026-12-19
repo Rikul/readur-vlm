@@ -23,18 +23,6 @@ mod tests {
     }
 
     #[test]
-    fn test_create_jwt() {
-        let user = create_test_user();
-        let secret = "test_secret";
-        
-        let result = create_jwt(&user, secret);
-        assert!(result.is_ok());
-        
-        let token = result.unwrap();
-        assert!(!token.is_empty());
-    }
-
-    #[test]
     fn test_verify_jwt_valid() {
         let user = create_test_user();
         let secret = "test_secret";

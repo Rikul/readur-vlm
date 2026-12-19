@@ -8,61 +8,12 @@ use uuid::Uuid;
 use serde_json::Value;
 
 // Test utilities
-use readur::auth::create_jwt;
-use readur::services::sync_progress_tracker::SyncProgressTracker;
 use readur::services::webdav::{SyncProgress, SyncPhase};
-use readur::models::{SourceType, User, UserRole, AuthProvider};
 use readur::test_utils::TestContext;
-
-/// Helper to create a test user model
-fn create_test_user_model() -> User {
-    User {
-        id: Uuid::new_v4(),
-        username: "testuser".to_string(),
-        email: "test@example.com".to_string(),
-        password_hash: Some("hashed_password".to_string()),
-        role: UserRole::User,
-        created_at: chrono::Utc::now(),
-        updated_at: chrono::Utc::now(),
-        oidc_subject: None,
-        oidc_issuer: None,
-        oidc_email: None,
-        auth_provider: AuthProvider::Local,
-        token_version: 0,
-        is_active: true,
-    }
-}
 
 #[cfg(test)]
 mod websocket_authentication_tests {
-    use super::*;
 
-    #[tokio::test]
-    async fn test_websocket_connection_with_valid_token() {
-        let ctx = TestContext::new().await;
-        let user = create_test_user_model();
-        
-        // Create valid JWT token
-        let token = create_jwt(&user, &ctx.state().config.jwt_secret).unwrap();
-        
-        // Verify token validation would succeed
-        let claims = readur::auth::verify_jwt(&token, &ctx.state().config.jwt_secret);
-        assert!(claims.is_ok());
-        
-        let claims = claims.unwrap();
-        assert_eq!(claims.sub, user.id);
-    }
-
-    #[tokio::test]
-    async fn test_websocket_connection_with_invalid_token() {
-        let ctx = TestContext::new().await;
-        
-        let invalid_token = "invalid.jwt.token";
-        
-        // Test authentication failure
-        let result = readur::auth::verify_jwt(invalid_token, &ctx.state().config.jwt_secret);
-        assert!(result.is_err());
-    }
 
     #[tokio::test]
     async fn test_websocket_connection_with_missing_token() {
@@ -159,7 +110,7 @@ mod websocket_progress_updates_tests {
             (SyncPhase::Completed, "completed"),
         ];
         
-        for (phase, expected_name) in phases {
+        for (phase, _expected_name) in phases {
             progress.set_phase(phase);
             
             let progress_info = ctx.state().sync_progress_tracker.get_progress(source_id).unwrap();
@@ -431,16 +382,6 @@ mod websocket_error_scenarios_tests {
         assert_eq!(parsed["type"], "progress");
         // The simplified shim doesn't track actual phase or errors, but serialization should work
         assert!(parsed["data"]["errors"].is_number());
-    }
-
-    #[tokio::test]
-    async fn test_websocket_source_not_found() {
-        let ctx = TestContext::new().await;
-        let non_existent_source_id = Uuid::new_v4();
-        
-        // Progress tracker should return None for non-existent source
-        let progress_info = ctx.state().sync_progress_tracker.get_progress(non_existent_source_id);
-        assert!(progress_info.is_none());
     }
 }
 

@@ -422,31 +422,4 @@ mod path_processing_tests {
         assert_eq!(processed_items[0].relative_path, "/TestDocuments/ImportantFolder/",
             "relative_path should be properly converted from href");
     }
-
-    #[tokio::test]
-    async fn test_discover_files_and_directories_processes_paths() {
-        // Integration test to ensure discover_files_and_directories always processes paths
-        let mock_server = MockServer::start().await;
-        
-        Mock::given(method("PROPFIND"))
-            .and(path("/remote.php/dav/files/testuser/TestDocuments"))
-            .respond_with(
-                ResponseTemplate::new(207)
-                    .set_body_string(mock_propfind_response())
-                    .insert_header("content-type", "application/xml")
-            )
-            .mount(&mock_server)
-            .await;
-        
-        let service = create_test_service(&mock_server.uri());
-        
-        let result = service.discover_files_and_directories("/TestDocuments", false).await
-            .expect("Discovery should succeed");
-        
-        // Ensure no items have TEMP paths (regression test)
-        for item in result.files.iter().chain(result.directories.iter()) {
-            assert_ne!(item.relative_path, "TEMP", 
-                "REGRESSION: No items should have TEMP paths after discovery");
-        }
-    }
 }

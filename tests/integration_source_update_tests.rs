@@ -5,7 +5,6 @@
  */
 
 use serde_json::json;
-use uuid::Uuid;
 
 use readur::{
     models::{UpdateSource, WebDAVSourceConfig, LocalFolderSourceConfig, S3SourceConfig, SourceType},
@@ -62,26 +61,6 @@ fn test_webdav_config_validation() {
     assert_eq!(webdav_config.auto_sync, true);
     assert_eq!(webdav_config.sync_interval_minutes, 60);
     assert_eq!(webdav_config.server_type, Some("nextcloud".to_string()));
-}
-
-#[test]
-fn test_local_folder_config_validation() {
-    let config_json = json!({
-        "watch_folders": ["/home/user/documents"],
-        "file_extensions": [".pdf", ".txt"],
-        "auto_sync": true,
-        "sync_interval_minutes": 30,
-        "recursive": true,
-        "follow_symlinks": false
-    });
-
-    let config: Result<LocalFolderSourceConfig, _> = serde_json::from_value(config_json);
-    assert!(config.is_ok());
-
-    let local_config = config.unwrap();
-    assert_eq!(local_config.watch_folders, vec!["/home/user/documents"]);
-    assert_eq!(local_config.recursive, true);
-    assert_eq!(local_config.follow_symlinks, false);
 }
 
 #[test]

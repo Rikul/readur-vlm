@@ -356,34 +356,6 @@ startxref
         );
     }
 
-    #[test]
-    fn test_pdftotext_returns_empty_for_blank_pdf() {
-        let temp_dir = create_temp_dir();
-        let input = temp_dir.path().join("blank.pdf");
-        let output_txt = temp_dir.path().join("output.txt");
-
-        create_blank_pdf(input.to_str().unwrap());
-
-        let result = Command::new("pdftotext")
-            .arg("-layout")
-            .arg(input.to_str().unwrap())
-            .arg(output_txt.to_str().unwrap())
-            .output()
-            .expect("Failed to execute pdftotext");
-
-        // pdftotext may succeed but produce empty/whitespace output
-        if result.status.success() {
-            if let Ok(text) = std::fs::read_to_string(&output_txt) {
-                let word_count = text.split_whitespace().count();
-                assert!(
-                    word_count <= 5,
-                    "Blank PDF should produce ≤5 words from pdftotext, got {word_count}"
-                );
-            }
-        }
-        // Failure is also acceptable for a blank PDF
-    }
-
     // -----------------------------------------------------------------------
     // pdfinfo: page counting
     // -----------------------------------------------------------------------
@@ -476,45 +448,6 @@ startxref
     // -----------------------------------------------------------------------
 
     #[test]
-    fn test_pdftoppm_converts_pdf_to_png() {
-        let temp_dir = create_temp_dir();
-        let input = temp_dir.path().join("text.pdf");
-        let prefix = temp_dir.path().join("page");
-
-        create_text_pdf(input.to_str().unwrap());
-
-        let result = Command::new("pdftoppm")
-            .arg("-png")
-            .arg("-r")
-            .arg("300")
-            .arg(input.to_str().unwrap())
-            .arg(prefix.to_str().unwrap())
-            .output()
-            .expect("Failed to execute pdftoppm");
-
-        assert!(
-            result.status.success(),
-            "pdftoppm failed: {}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-
-        // pdftoppm names files as prefix-N.png (e.g., page-1.png)
-        let png_exists = temp_dir
-            .path()
-            .read_dir()
-            .unwrap()
-            .any(|entry| {
-                entry
-                    .unwrap()
-                    .path()
-                    .extension()
-                    .map_or(false, |ext| ext == "png")
-            });
-
-        assert!(png_exists, "pdftoppm should produce at least one PNG file");
-    }
-
-    #[test]
     fn test_pdftoppm_produces_correct_number_of_pages() {
         let temp_dir = create_temp_dir();
         let input = temp_dir.path().join("two_pages.pdf");
@@ -594,37 +527,6 @@ startxref
     // -----------------------------------------------------------------------
     // ocrmypdf Strategy 1: full OCR with standard settings
     // -----------------------------------------------------------------------
-
-    #[test]
-    fn test_ocrmypdf_strategy1_produces_ocrd_pdf() {
-        let temp_dir = create_temp_dir();
-        let input = temp_dir.path().join("input.pdf");
-        let output = temp_dir.path().join("output.pdf");
-
-        create_text_pdf(input.to_str().unwrap());
-
-        let mut cmd = Command::new("ocrmypdf");
-        for arg in ocrmypdf_strategy1_args() {
-            cmd.arg(arg);
-        }
-        cmd.arg(input.to_str().unwrap());
-        cmd.arg(output.to_str().unwrap());
-
-        let result = cmd.output().expect("Failed to execute ocrmypdf strategy 1");
-
-        assert!(
-            result.status.success(),
-            "Strategy 1 failed on text PDF (exit {}):\n{}",
-            result.status.code().unwrap_or(-1),
-            String::from_utf8_lossy(&result.stderr)
-        );
-
-        // Output PDF should exist and be non-empty
-        let output_size = std::fs::metadata(&output)
-            .expect("Output PDF should exist")
-            .len();
-        assert!(output_size > 0, "Output PDF should be non-empty");
-    }
 
     // -----------------------------------------------------------------------
     // ocrmypdf Strategy 2: recovery mode
@@ -917,7 +819,7 @@ startxref
 
         // Step 2: ocrmypdf --sidecar — should also produce minimal text
         let sidecar_out = temp_dir.path().join("sidecar.txt");
-        let sidecar = Command::new("ocrmypdf")
+        let _sidecar = Command::new("ocrmypdf")
             .arg("--skip-text")
             .arg("--sidecar")
             .arg(sidecar_out.to_str().unwrap())

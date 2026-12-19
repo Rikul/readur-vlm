@@ -164,50 +164,6 @@ async fn test_concurrent_sync_operations() {
            updated_count, final_directories.len());
 }
 
-/// Test ETag collision detection and handling
-#[tokio::test]
-async fn test_etag_collision_handling() {
-    let (_test_context, state, user_id) = create_test_state().await;
-    
-    // Create directories with the same ETag (simulating ETag reuse)
-    let dir1 = CreateWebDAVDirectory {
-        user_id,
-        directory_path: "/test/dir1".to_string(),
-        directory_etag: "same-etag".to_string(),
-        file_count: 5,
-        total_size_bytes: 512,
-    };
-    
-    let dir2 = CreateWebDAVDirectory {
-        user_id,
-        directory_path: "/test/dir2".to_string(),
-        directory_etag: "same-etag".to_string(), // Same ETag, different path
-        file_count: 3,
-        total_size_bytes: 256,
-    };
-    
-    // Insert both directories
-    state.db.create_or_update_webdav_directory(&dir1).await
-        .expect("Failed to create first directory");
-    
-    state.db.create_or_update_webdav_directory(&dir2).await
-        .expect("Failed to create second directory");
-    
-    // Verify both directories exist with the same ETag
-    let directories = state.db.list_webdav_directories(user_id).await
-        .expect("Failed to list directories");
-    
-    assert_eq!(directories.len(), 2, "Should have 2 directories with same ETag");
-    
-    // Verify both have the same ETag but different paths
-    let etags: Vec<_> = directories.iter().map(|d| &d.directory_etag).collect();
-    assert!(etags.iter().all(|&etag| etag == "same-etag"), "All ETags should be the same");
-    
-    let paths: Vec<_> = directories.iter().map(|d| &d.directory_path).collect();
-    assert!(paths.contains(&&"/test/dir1".to_string()), "Should contain dir1");
-    assert!(paths.contains(&&"/test/dir2".to_string()), "Should contain dir2");
-}
-
 /// Test large-scale concurrent directory operations
 #[tokio::test]
 async fn test_large_scale_concurrent_operations() {

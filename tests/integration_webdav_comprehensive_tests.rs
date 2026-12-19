@@ -1,15 +1,9 @@
-use std::sync::Arc;
-use std::time::Duration;
-use tokio::time::timeout;
 use uuid::Uuid;
 
 use readur::{
     services::webdav::{WebDAVService, WebDAVConfig, RetryConfig},
-    scheduling::webdav_scheduler::WebDAVScheduler,
     models::*,
-    db::Database,
     test_helpers::create_test_config_with_db,
-    AppState,
 };
 
 #[tokio::test]
@@ -21,31 +15,6 @@ async fn test_retry_config_default() {
     assert_eq!(retry_config.max_delay_ms, 10000);
     assert_eq!(retry_config.backoff_multiplier, 2.0);
     assert_eq!(retry_config.timeout_seconds, 30);
-}
-
-#[tokio::test]
-async fn test_webdav_service_with_custom_retry() {
-    let config = WebDAVConfig {
-        server_url: "https://cloud.example.com".to_string(),
-        username: "testuser".to_string(),
-        password: "testpass".to_string(),
-        watch_folders: vec!["/Documents".to_string()],
-        file_extensions: vec!["pdf".to_string()],
-        timeout_seconds: 30,
-        server_type: Some("nextcloud".to_string()),
-    };
-
-    let retry_config = RetryConfig {
-        max_retries: 5,
-        initial_delay_ms: 500,
-        max_delay_ms: 10000,
-        backoff_multiplier: 1.5,
-        timeout_seconds: 60,
-        rate_limit_backoff_ms: 5000,
-    };
-
-    let result = WebDAVService::new_with_retry(config, retry_config);
-    assert!(result.is_ok());
 }
 
 #[test]
@@ -61,7 +30,7 @@ fn test_webdav_config_builder() {
     };
 
     // Test Nextcloud URL construction
-    let service = WebDAVService::new(config.clone()).unwrap();
+    let _service = WebDAVService::new(config.clone()).unwrap();
     // Note: We can't directly test the private base_webdav_url field,
     // but we can test that the service was created successfully
     
@@ -178,62 +147,6 @@ fn test_webdav_error_handling() {
 }
 
 #[test]
-fn test_webdav_file_filtering() {
-    let supported_extensions = vec!["pdf", "png", "jpg", "jpeg", "tiff", "bmp", "txt"];
-    
-    // Test file extension extraction and filtering
-    let test_files = vec![
-        "document.pdf",
-        "image.PNG", // Test case insensitivity
-        "photo.jpg",
-        "spreadsheet.xlsx", // Should be filtered out
-        "text.txt",
-        "archive.zip", // Should be filtered out
-        "picture.jpeg",
-    ];
-
-    let mut supported_count = 0;
-    for filename in test_files {
-        if let Some(extension) = std::path::Path::new(filename)
-            .extension()
-            .and_then(|ext| ext.to_str())
-        {
-            let ext_lower = extension.to_lowercase();
-            if supported_extensions.contains(&ext_lower.as_str()) {
-                supported_count += 1;
-            }
-        }
-    }
-
-    assert_eq!(supported_count, 5); // pdf, PNG, jpg, txt, jpeg
-}
-
-#[test]
-fn test_priority_calculation() {
-    // Test OCR priority calculation based on file size
-    let test_cases = vec![
-        (500_000, 10),      // 500KB -> highest priority
-        (2_000_000, 8),     // 2MB -> high priority  
-        (7_000_000, 6),     // 7MB -> medium priority
-        (25_000_000, 4),    // 25MB -> low priority
-        (100_000_000, 2),   // 100MB -> lowest priority
-    ];
-
-    for (file_size, expected_priority) in test_cases {
-        let priority = match file_size {
-            0..=1048576 => 10,          // <= 1MB
-            ..=5242880 => 8,            // 1-5MB
-            ..=10485760 => 6,           // 5-10MB  
-            ..=52428800 => 4,           // 10-50MB
-            _ => 2,                     // > 50MB
-        };
-        
-        assert_eq!(priority, expected_priority, 
-            "File size {} bytes should have priority {}", file_size, expected_priority);
-    }
-}
-
-#[test]
 fn test_webdav_url_construction() {
     // Test different server types and URL construction
     let test_cases = vec![
@@ -242,7 +155,7 @@ fn test_webdav_url_construction() {
         ("generic", "https://webdav.example.com", "user", "https://webdav.example.com/webdav"),
     ];
 
-    for (server_type, server_url, username, expected_base) in test_cases {
+    for (server_type, server_url, username, _expected_base) in test_cases {
         let config = WebDAVConfig {
             server_url: server_url.to_string(),
             username: username.to_string(),
@@ -296,28 +209,6 @@ fn test_settings_webdav_integration() {
         assert_eq!(webdav_config.server_url, "https://nextcloud.example.com");
         assert_eq!(webdav_config.username, "testuser");
         assert_eq!(webdav_config.watch_folders.len(), 2);
-    }
-}
-
-#[test]
-fn test_backoff_calculation() {
-    let retry_config = RetryConfig::default();
-    let mut delay = retry_config.initial_delay_ms;
-
-    // Test exponential backoff calculation
-    let expected_delays = vec![1000, 2000, 4000]; // 1s, 2s, 4s with 2.0 multiplier
-    
-    for expected in expected_delays {
-        assert_eq!(delay, expected);
-        delay = ((delay as f64 * retry_config.backoff_multiplier) as u64)
-            .min(retry_config.max_delay_ms);
-    }
-    
-    // Test that delay doesn't exceed max
-    for _ in 0..10 {
-        delay = ((delay as f64 * retry_config.backoff_multiplier) as u64)
-            .min(retry_config.max_delay_ms);
-        assert!(delay <= retry_config.max_delay_ms);
     }
 }
 

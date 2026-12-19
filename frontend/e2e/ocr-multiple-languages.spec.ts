@@ -14,8 +14,9 @@ const EXPECTED_CONTENT = {
 };
 
 /**
- * OCR languages: Settings → OCR → Languages (per user), the upload options in
- * Intake → Add documents, and "Retry with languages" for failed documents.
+ * OCR languages: Settings → OCR → Languages (per user) and the upload options in
+ * Intake → Add documents. "Retry with languages" is in ocr-retry-workflow.spec.ts,
+ * which has failed documents to retry.
  * Each test signs in as a fresh user, so settings changes never leak between tests.
  */
 test.describe('OCR Multiple Languages', () => {
@@ -29,39 +30,6 @@ test.describe('OCR Multiple Languages', () => {
     await page.goto('/settings/ocr');
     await page.getByRole('button', { name: 'Edit Languages' }).click();
     return page.getByRole('region', { name: 'Languages' });
-  }
-
-  async function seedFailedDocument(name: string): Promise<string> {
-    const id = await helpers.uploadBufferViaAPI(name, Buffer.from(`%PDF-1.4\nnot a real pdf ${Math.random()}\n`), 'application/pdf');
-    expect((await helpers.waitForOCRComplete(id)).ocr_status).toBe('failed');
-    return id;
-  }
-
-  /** Open the failed document's panel in Needs attention and pick retry languages. */
-  async function retryWithLanguages(page: Page, name: string, id: string, languages: string[]) {
-    await helpers.openIntake('attention');
-    await page.getByRole('grid', { name: 'Failed documents' }).getByRole('row', { name: new RegExp(name.replace('.', '\\.')) }).getByRole('rowheader').click();
-    const panel = page.getByRole('dialog', { name });
-    const picker = panel.getByRole('region', { name: 'Retry with languages' });
-    await picker.getByRole('button', { name: /Select OCR languages/ }).click();
-    for (const language of languages) {
-      await picker.getByRole('group', { name: 'Available Languages' }).getByText(language, { exact: true }).click();
-    }
-
-    // The server refuses a manual retry while its own automatic retries are pending,
-    // so press Retry until it is accepted. The error toasts sit beside the panel, clear of its footer.
-    let body: Record<string, unknown> = {};
-    await expect(async () => {
-      const retry = page.waitForResponse(
-        (r) => r.url().includes(`/api/documents/${id}/ocr/retry`) && r.request().method() === 'POST',
-        { timeout: TIMEOUTS.medium },
-      );
-      await panel.getByRole('button', { name: 'Retry OCR' }).click();
-      const response = await retry;
-      body = JSON.parse(response.request().postData() ?? '{}');
-      expect(response.ok()).toBe(true);
-    }).toPass({ timeout: 90000, intervals: [5000] });
-    return body;
   }
 
   test('should display OCR language selector in settings', async ({ dynamicUserPage: page }) => {
@@ -149,14 +117,6 @@ test.describe('OCR Multiple Languages', () => {
     await page.goto(`/documents?document=${docId}`);
     const content = (await (await helpers.extractedText()).textContent()) ?? '';
     expect(EXPECTED_CONTENT.english.keywords.some((k) => content.toLowerCase().includes(k.toLowerCase()))).toBe(true);
-  });
-
-  test('should retry failed OCR with different language', async ({ dynamicUserPage: page }) => {
-    test.setTimeout(150000);
-    const id = await seedFailedDocument('retry-spa.pdf');
-    const body = await retryWithLanguages(page, 'retry-spa.pdf', id, ['Spanish']);
-    expect(body.languages).toEqual(['spa']);
-    await helpers.waitForToast(/OCR retry queued/);
   });
 
   test('should handle mixed language document', async ({ dynamicUserPage: page }) => {
@@ -248,13 +208,5 @@ test.describe('OCR Multiple Languages', () => {
 
     await page.goto(`/documents?document=${docId}`);
     await expect(page.getByRole('dialog', { name: 'mixed_language_test.pdf' })).toBeVisible({ timeout: TIMEOUTS.medium });
-  });
-
-  test('should retry failed OCR with multiple languages', async ({ dynamicUserPage: page }) => {
-    test.setTimeout(150000);
-    const id = await seedFailedDocument('retry-multi.pdf');
-    const body = await retryWithLanguages(page, 'retry-multi.pdf', id, ['Spanish', 'French']);
-    expect(body.languages).toEqual(['spa', 'fra']);
-    await helpers.waitForToast(/OCR retry queued/);
   });
 });

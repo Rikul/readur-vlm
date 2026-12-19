@@ -195,22 +195,6 @@ impl OcrRetryTestHelper {
         Ok(result)
     }
     
-    async fn get_failed_documents(&self) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
-        let response = self.client
-            .get(&format!("{}/api/documents/failed", get_base_url()))
-            .header("Authorization", self.get_auth_header())
-            .timeout(TIMEOUT)
-            .send()
-            .await?;
-        
-        if !response.status().is_success() {
-            return Err(format!("Failed to get failed documents: {}", response.text().await?).into());
-        }
-        
-        let result: Value = response.json().await?;
-        Ok(result)
-    }
-    
     async fn create_failed_test_document(&self) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         // Upload a simple text file first
         let test_content = "This is a test document for OCR retry testing.";

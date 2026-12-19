@@ -13,7 +13,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use readur::models::{Document, DocumentFilters, DocumentSortField, SortOrder, UserRole};
-use readur::test_utils::{TestAuthHelper, TestContext};
+use readur::test_utils::TestContext;
 
 /// Column values of a seeded document, used to compute the expected order.
 #[derive(Clone, Debug)]

@@ -6,9 +6,7 @@ use tokio;
 use futures::future::join_all;
 use readur::{
     models::{CreateWebDAVDirectory, CreateUser, UserRole},
-    db::Database,
     test_utils::TestContext,
-    AppState,
 };
 
 /// Integration test that validates the race condition fix

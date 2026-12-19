@@ -1,6 +1,6 @@
 use readur::{
     models::{CreateWebDAVDirectory, User, AuthProvider},
-    services::webdav::{SmartSyncService, WebDAVService, WebDAVConfig},
+    services::webdav::SmartSyncService,
     test_utils::{TestContext, TestAuthHelper},
 };
 
@@ -30,21 +30,6 @@ async fn create_test_setup() -> (TestContext, User) {
     (test_context, user)
 }
 
-/// Helper function to create WebDAV service for testing
-fn create_test_webdav_service() -> WebDAVService {
-    let config = WebDAVConfig {
-        server_url: "https://test.example.com".to_string(),
-        username: "test".to_string(),
-        password: "test".to_string(),
-        watch_folders: vec!["/Documents".to_string()],
-        file_extensions: vec!["pdf".to_string(), "txt".to_string()],
-        timeout_seconds: 30,
-        server_type: Some("generic".to_string()),
-    };
-    
-    WebDAVService::new(config).expect("Failed to create WebDAV service")
-}
-
 #[tokio::test]
 async fn test_smart_sync_no_changes_skip() {
     // Integration Test: Smart sync with no directory changes should skip sync entirely
@@ -52,7 +37,7 @@ async fn test_smart_sync_no_changes_skip() {
     
     let (test_context, user) = create_test_setup().await;
     let state = test_context.state().clone();
-    let smart_sync_service = SmartSyncService::new(state.clone());
+    let _smart_sync_service = SmartSyncService::new(state.clone());
     
     // Pre-populate database with known directory ETags
     let known_directories = vec![

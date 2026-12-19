@@ -21,6 +21,10 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(get_settings).put(update_settings))
         .route("/config", get(get_server_configuration))
+        .route(
+            "/vision",
+            get(super::vision_settings::get_vision_settings).put(super::vision_settings::update_vision_settings),
+        )
 }
 
 #[utoipa::path(

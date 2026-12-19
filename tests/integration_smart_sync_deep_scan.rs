@@ -4,7 +4,6 @@ mod tests {
     use readur::{
         AppState,
         models::{CreateWebDAVDirectory, User, AuthProvider},
-        services::webdav::{SmartSyncService, SmartSyncStrategy, SmartSyncDecision, WebDAVService, WebDAVConfig},
         test_utils::{TestContext, TestAuthHelper},
     };
     
@@ -35,6 +34,7 @@ mod tests {
     }
     
     /// RAII guard to ensure cleanup happens even if test panics
+    #[allow(dead_code)]
     struct TestCleanupGuard {
         context: Option<TestContext>,
         cleanup_strategy: readur::test_utils::CleanupStrategy,
@@ -46,14 +46,6 @@ mod tests {
             Self { 
                 context: Some(context),
                 cleanup_strategy: readur::test_utils::CleanupStrategy::Standard,
-                connections_only: false,
-            }
-        }
-        
-        fn new_with_strategy(context: TestContext, strategy: readur::test_utils::CleanupStrategy) -> Self {
-            Self { 
-                context: Some(context),
-                cleanup_strategy: strategy,
                 connections_only: false,
             }
         }
@@ -76,21 +68,6 @@ mod tests {
                 // Context will be dropped naturally here
             }
         }
-    }
-    
-    /// Helper function to create WebDAV service for testing
-    fn create_test_webdav_service() -> WebDAVService {
-        let config = WebDAVConfig {
-            server_url: "https://test.example.com".to_string(),
-            username: "test".to_string(),
-            password: "test".to_string(),
-            watch_folders: vec!["/Documents".to_string()],
-            file_extensions: vec!["pdf".to_string(), "txt".to_string()],
-            timeout_seconds: 30,
-            server_type: Some("generic".to_string()),
-        };
-        
-        WebDAVService::new(config).expect("Failed to create WebDAV service")
     }
     
     #[tokio::test]

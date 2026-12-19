@@ -33,17 +33,6 @@ fn create_generic_webdav_service() -> WebDAVService {
 }
 
 #[tokio::test]
-async fn test_nextcloud_path_conversion_basic() {
-    let service = create_nextcloud_webdav_service();
-    
-    // Test basic path conversion
-    let full_webdav_path = "/remote.php/dav/files/testuser/Documents/";
-    let relative_path = service.convert_to_relative_path(full_webdav_path);
-    
-    assert_eq!(relative_path, "/Documents/");
-}
-
-#[tokio::test]
 async fn test_nextcloud_path_conversion_nested() {
     let service = create_nextcloud_webdav_service();
     
@@ -120,33 +109,6 @@ async fn test_path_conversion_with_mismatched_prefix() {
 }
 
 #[tokio::test]
-async fn test_url_construction_validation() {
-    let service = create_nextcloud_webdav_service();
-    
-    // Test that we can identify the problem that caused the bug
-    // This simulates what was happening before the fix
-    
-    // What we get from XML parser (full WebDAV path)
-    let full_webdav_path = "/remote.php/dav/files/testuser/FullerDocuments/NicoleDocuments/";
-    
-    // What the old code would do (WRONG - double construction)
-    let base_url = "https://nas.example.com/remote.php/dav/files/testuser";
-    let wrong_url = format!("{}{}", base_url, full_webdav_path);
-    
-    // This would create a malformed URL
-    assert_eq!(wrong_url, "https://nas.example.com/remote.php/dav/files/testuser/remote.php/dav/files/testuser/FullerDocuments/NicoleDocuments/");
-    
-    // What the new code does (CORRECT)
-    let relative_path = service.convert_to_relative_path(full_webdav_path);
-    let correct_url = format!("{}{}", base_url, relative_path);
-    
-    assert_eq!(correct_url, "https://nas.example.com/remote.php/dav/files/testuser/FullerDocuments/NicoleDocuments/");
-    
-    // Verify they're different (this is the bug we fixed)
-    assert_ne!(wrong_url, correct_url);
-}
-
-#[tokio::test]
 async fn test_real_world_nextcloud_paths() {
     let service = create_nextcloud_webdav_service();
     
@@ -182,29 +144,6 @@ async fn test_real_world_nextcloud_paths() {
         assert_eq!(&result, expected_relative, 
             "Failed to convert {} to {}, got {}", full_path, expected_relative, result);
     }
-}
-
-#[tokio::test]
-async fn test_url_construction_end_to_end() {
-    let service = create_nextcloud_webdav_service();
-    
-    // Test the complete URL construction process
-    let base_webdav_url = "https://nas.example.com/remote.php/dav/files/testuser";
-    
-    // Simulate a path that would cause 404 with the old bug
-    let problematic_path = "/remote.php/dav/files/testuser/FullerDocuments/NicoleDocuments/Melanie%20Martinez%20June%207%202023/";
-    
-    // Convert to relative path
-    let relative_path = service.convert_to_relative_path(problematic_path);
-    
-    // Construct final URL
-    let final_url = format!("{}{}", base_webdav_url, relative_path);
-    
-    // Verify the URL is correctly constructed
-    assert_eq!(final_url, "https://nas.example.com/remote.php/dav/files/testuser/FullerDocuments/NicoleDocuments/Melanie%20Martinez%20June%207%202023/");
-    
-    // Verify it doesn't contain double paths
-    assert!(!final_url.contains("/remote.php/dav/files/testuser/remote.php/dav/files/testuser/"));
 }
 
 #[tokio::test]

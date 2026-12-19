@@ -6,7 +6,7 @@
  */
 
 use reqwest::{Client, multipart};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::time::Duration;
 use uuid::Uuid;
 

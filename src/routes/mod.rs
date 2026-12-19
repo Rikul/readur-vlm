@@ -18,6 +18,7 @@ pub mod webdav_scan_failures;
 pub mod shared_links;
 pub mod comments;
 pub mod api_keys;
+pub mod vision_settings;
 
 use std::sync::Arc;
 

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import { TEST_FILES, TIMEOUTS } from './utils/test-data';
 import { TestHelpers, resolveTestFile } from './utils/test-helpers';
+import { E2ETestAuthHelper, type E2ETestUser } from './utils/test-auth-helper';
 
 /**
  * At phone width (390×844) no page may scroll sideways: wide tables scroll inside their own
@@ -30,12 +31,19 @@ test.describe('No horizontal overflow at 390px', () => {
     await expectNoOverflow(page, path);
   }
 
-  test('populated pages stay within the screen', async ({ dynamicUserPage: page }) => {
-    test.setTimeout(240000);
-    const helpers = new TestHelpers(page);
+  let user: E2ETestUser;
+  let readable: string;
 
-    // One readable document with a long name, one that always fails OCR (feeds Needs attention).
-    const readable = await helpers.uploadBufferViaAPI(LONG_NAME, fs.readFileSync(resolveTestFile(TEST_FILES.test1)), 'image/png');
+  // One readable document with a long name, one that always fails OCR (feeds Needs attention).
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(TIMEOUTS.ocr + 30000);
+    const page = await browser.newPage();
+    const auth = new E2ETestAuthHelper(page);
+    user = await auth.createTestUser();
+    expect(await auth.loginUser(user.credentials)).toBe(true);
+
+    const helpers = new TestHelpers(page);
+    readable = await helpers.uploadBufferViaAPI(LONG_NAME, fs.readFileSync(resolveTestFile(TEST_FILES.test1)), 'image/png');
     const broken = await helpers.uploadBufferViaAPI(
       'broken-overflow-check.pdf',
       Buffer.from(`%PDF-1.4\nnot a real pdf ${Math.random()}\n`),
@@ -43,6 +51,13 @@ test.describe('No horizontal overflow at 390px', () => {
     );
     await helpers.waitForOCRComplete(readable);
     expect((await helpers.waitForOCRComplete(broken)).ocr_status).toBe('failed');
+    await page.close();
+  });
+
+  test.use({ testUser: async ({}, use) => use(user) });
+
+  test('populated Home and Library stay within the screen', async ({ dynamicUserPage: page }) => {
+    const helpers = new TestHelpers(page);
 
     await visit(page, '/home', async (p) => {
       await expect(p.getByText(LONG_NAME).first()).toBeVisible({ timeout: TIMEOUTS.medium });
@@ -89,7 +104,9 @@ test.describe('No horizontal overflow at 390px', () => {
     await page.goto(`/documents?document=${readable}`);
     await expect(page.getByRole('dialog').getByRole('group', { name: 'Document summary' })).toBeVisible({ timeout: TIMEOUTS.medium });
     await expectNoOverflow(page, 'document drawer');
+  });
 
+  test('populated Intake and Sources stay within the screen', async ({ dynamicUserPage: page }) => {
     for (const [page_, section] of [
       ['intake', 'upload'],
       ['sources', 'connections'],
@@ -112,7 +129,9 @@ test.describe('No horizontal overflow at 390px', () => {
     for (const view of ['lowConfidence', 'duplicates', 'cleanup']) {
       await visit(page, `/intake?section=attention&view=${view}`);
     }
+  });
 
+  test('settings stay within the screen', async ({ dynamicUserPage: page }) => {
     for (const path of ['/settings', '/settings/ocr', '/settings/labels', '/settings/api-keys', '/settings/appearance']) {
       await visit(page, path);
     }

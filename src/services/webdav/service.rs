@@ -717,7 +717,7 @@ impl WebDAVService {
         let exponential_delay = (base_delay as f64 * self.retry_config.backoff_multiplier.powi(attempt as i32)) as u64;
         
         // Add jitter: 0.9 to 1.1 multiplier (10-20% randomization)
-        let jitter_multiplier = 0.9 + rand::thread_rng().gen::<f64>() * 0.2;
+        let jitter_multiplier = 0.9 + rand::rng().random::<f64>() * 0.2;
         
         let jittered_delay = (exponential_delay as f64 * jitter_multiplier) as u64;
         
@@ -1208,7 +1208,6 @@ impl WebDAVService {
     pub async fn estimate_crawl(&self) -> Result<WebDAVCrawlEstimate> {
         info!("📊 Estimating WebDAV crawl requirements");
         
-        let start_time = Instant::now();
         let mut total_directories = 0;
         let mut total_files = 0;
         let mut sample_scan_time = Duration::from_millis(0);

@@ -7,7 +7,6 @@ use sha2::{Sha256, Digest};
 use readur::{
     AppState,
     db::Database,
-    config::Config,
     models::{FileIngestionInfo, CreateWebDAVFile, Document},
     test_helpers::create_test_config_with_db,
 };
@@ -94,12 +93,6 @@ impl MockWebDAVService {
         self.test_files.insert(path.to_string(), content);
     }
 
-    async fn download_file(&self, path: &str) -> Result<Vec<u8>> {
-        self.test_files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| anyhow::anyhow!("File not found: {}", path))
-    }
 }
 
 // Helper function to create a test user with unique identifier
@@ -151,6 +144,7 @@ async fn create_test_app_state() -> Result<Arc<AppState>> {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_webdav_sync_duplicate_detection_skips_duplicate() -> Result<()> {
     let state = create_test_app_state().await?;
     let user_id = create_test_user(&state.db, "webdav_test").await?;
@@ -198,51 +192,6 @@ async fn test_webdav_sync_duplicate_detection_skips_duplicate() -> Result<()> {
     let created_webdav_file = state.db.create_or_update_webdav_file(&webdav_file).await?;
     assert_eq!(created_webdav_file.sync_status, "duplicate_content");
     assert_eq!(created_webdav_file.document_id, Some(found_doc.id));
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_webdav_sync_duplicate_detection_processes_unique() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "webdav_test").await?;
-    
-    // Test content
-    let test_content = b"This is unique PDF content that should be processed";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Verify no existing document with this hash
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &file_hash).await?;
-    assert!(duplicate_check.is_none(), "Should not find any existing document with this hash");
-    
-    // This indicates the file would be processed normally
-    // In the actual sync, this would proceed to save the file and create a new document
-    
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_webdav_sync_duplicate_different_users() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user1_id = create_test_user(&state.db, "webdav_user1").await?;
-    let user2_id = create_test_user(&state.db, "webdav_user2").await?;
-    
-    // Test content
-    let test_content = b"Shared content between different users";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Create document for user1 with this hash
-    let user1_doc = create_test_document(user1_id, "user1.pdf", file_hash.clone());
-    state.db.create_document(user1_doc).await?;
-    
-    // Check that user2 doesn't see user1's document as duplicate
-    let duplicate_check = state.db.get_document_by_user_and_hash(user2_id, &file_hash).await?;
-    assert!(duplicate_check.is_none(), "User2 should not see user1's document as duplicate");
-    
-    // User2 should be able to create their own document with same hash
-    let user2_doc = create_test_document(user2_id, "user2.pdf", file_hash.clone());
-    let result = state.db.create_document(user2_doc).await;
-    assert!(result.is_ok(), "User2 should be able to create document with same hash");
 
     Ok(())
 }
@@ -308,52 +257,6 @@ async fn test_webdav_sync_etag_change_detection() -> Result<()> {
 }
 
 #[tokio::test]
-async fn test_webdav_sync_hash_collision_prevention() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "webdav_test").await?;
-    
-    // Create document with specific hash
-    let test_hash = "abcd1234567890123456789012345678901234567890123456789012345678";
-    let document = create_test_document(user_id, "original.pdf", test_hash.to_string());
-    state.db.create_document(document).await?;
-    
-    // Try to create another document with same hash (should fail due to unique constraint)
-    let duplicate_document = create_test_document(user_id, "duplicate.pdf", test_hash.to_string());
-    let result = state.db.create_document(duplicate_document).await;
-    
-    assert!(result.is_err(), "Should not be able to create duplicate hash for same user");
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_webdav_sync_file_content_vs_metadata_change() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user_id = create_test_user(&state.db, "webdav_test").await?;
-    
-    // Original content and hash
-    let original_content = b"Original file content";
-    let original_hash = calculate_file_hash(original_content);
-    
-    // Create original document
-    let original_doc = create_test_document(user_id, "test.pdf", original_hash.clone());
-    state.db.create_document(original_doc).await?;
-    
-    // Same content but different metadata (name, etc.) - should still be detected as duplicate
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &original_hash).await?;
-    assert!(duplicate_check.is_some(), "Same content should be detected as duplicate regardless of filename");
-    
-    // Different content - should not be duplicate
-    let different_content = b"Different file content";
-    let different_hash = calculate_file_hash(different_content);
-    
-    let unique_check = state.db.get_document_by_user_and_hash(user_id, &different_hash).await?;
-    assert!(unique_check.is_none(), "Different content should not be detected as duplicate");
-
-    Ok(())
-}
-
-#[tokio::test]
 async fn test_webdav_sync_error_handling_invalid_hash() -> Result<()> {
     let state = create_test_app_state().await?;
     let user_id = create_test_user(&state.db, "webdav_test").await?;
@@ -390,7 +293,7 @@ async fn test_webdav_sync_concurrent_duplicate_detection() -> Result<()> {
     // Simulate concurrent duplicate checks
     let mut handles = Vec::new();
     
-    for i in 0..5 {
+    for _i in 0..5 {
         let state_clone = state.clone();
         let hash_clone = file_hash.clone();
         

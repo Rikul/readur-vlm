@@ -347,7 +347,7 @@ fn generate_markdown_report(analysis: &PerformanceAnalysis, report: &StressTestR
     Ok(markdown)
 }
 
-fn generate_github_summary(analysis: &PerformanceAnalysis, report: &StressTestReport) -> Result<String> {
+fn generate_github_summary(analysis: &PerformanceAnalysis, _report: &StressTestReport) -> Result<String> {
     let mut summary = String::new();
 
     // Status icon based on health

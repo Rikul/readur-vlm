@@ -9,10 +9,7 @@ use readur::{
     test_utils::{TestContext, TestAuthHelper},
     scheduling::source_scheduler::SourceScheduler,
     services::webdav::{
-        SmartSyncService, 
-        SmartSyncStrategy, 
-        SyncProgress, 
-        SyncPhase,
+        SmartSyncService,
         WebDAVDiscoveryResult,
     },
 };
@@ -206,16 +203,6 @@ impl ProductionMockWebDAVService {
         }
     }
 
-    fn get_call_count(&self) -> u32 {
-        *self.call_counter.lock().unwrap()
-    }
-
-    fn update_directory_etag(&self, path: &str, new_etag: &str) {
-        let mut structure = self.directory_structure.lock().unwrap();
-        if let Some((etag, _)) = structure.get_mut(path) {
-            *etag = new_etag.to_string();
-        }
-    }
 }
 
 /// Test full production sync flow with realistic concurrency scenarios
@@ -232,7 +219,7 @@ async fn test_production_sync_flow_concurrent_sources() {
     ];
     
     // Create source scheduler
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     // Create production mock services with different characteristics
     let mock_services = vec![
@@ -245,7 +232,7 @@ async fn test_production_sync_flow_concurrent_sources() {
     // Simulate production workload: concurrent sync triggers from different sources
     let production_sync_operations: Vec<_> = sources.iter().zip(mock_services.iter()).enumerate().map(|(i, (source, mock_service))| {
         let state_clone = state.clone();
-        let smart_sync_service = SmartSyncService::new(state_clone.clone());
+        let _smart_sync_service = SmartSyncService::new(state_clone.clone());
         let source_id = source.id;
         let source_name = source.name.clone();
         let source_config = source.config.clone(); // Clone the config to avoid borrowing the source
@@ -553,12 +540,12 @@ async fn test_production_resource_management() {
             .expect("Failed to create memory test directory");
     }
     
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     let smart_sync_service = SmartSyncService::new(state.clone());
     
     // Test concurrent operations under memory pressure
     let memory_stress_operations = (0..50).map(|i| {
-        let smart_sync_clone = smart_sync_service.clone();
+        let _smart_sync_clone = smart_sync_service.clone();
         let state_clone = state.clone();
         let source_id = sources[i % sources.len()].id;
         let user_id = user_id;

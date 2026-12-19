@@ -14,7 +14,7 @@
  */
 
 use reqwest::Client;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use uuid::Uuid;
@@ -796,7 +796,7 @@ async fn test_database_constraint_violations() {
     println!("✅ Long source name: {}", long_name_response.status());
     
     // Test 3: Invalid foreign key reference (if applicable)
-    let fake_user_id = Uuid::new_v4().to_string();
+    let _fake_user_id = Uuid::new_v4().to_string();
     
     // This test depends on the API structure, but we can test accessing resources
     // that don't exist or belong to other users

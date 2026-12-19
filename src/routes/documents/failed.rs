@@ -59,13 +59,13 @@ pub async fn get_failed_documents(
     let mut bind_count = 1;
     
     // Add stage filter if specified
-    if let Some(stage) = &params.stage {
+    if params.stage.is_some() {
         bind_count += 1;
         query_builder.push(&format!(" AND failure_stage = ${}", bind_count));
     }
     
     // Add reason filter if specified  
-    if let Some(reason) = &params.reason {
+    if params.reason.is_some() {
         bind_count += 1;
         query_builder.push(&format!(" AND failure_reason = ${}", bind_count));
     }
@@ -107,12 +107,12 @@ pub async fn get_failed_documents(
     
     let mut count_bind_count = 1;
     
-    if let Some(stage) = &params.stage {
+    if params.stage.is_some() {
         count_bind_count += 1;
         count_query_builder.push(&format!(" AND failure_stage = ${}", count_bind_count));
     }
     
-    if let Some(reason) = &params.reason {
+    if params.reason.is_some() {
         count_bind_count += 1;
         count_query_builder.push(&format!(" AND failure_reason = ${}", count_bind_count));
     }
@@ -511,8 +511,8 @@ pub async fn calculate_estimated_wait_time(priority: i32) -> i64 {
     // this would check actual queue depth and processing times
     match priority {
         15.. => 1,      // High priority retry: ~1 minute
-        10..14 => 3,    // Medium priority: ~3 minutes  
-        5..9 => 10,     // Low priority: ~10 minutes
+        10..15 => 3,    // Medium priority: ~3 minutes
+        5..10 => 10,    // Low priority: ~10 minutes
         _ => 30,        // Very low priority: ~30 minutes
     }
 }

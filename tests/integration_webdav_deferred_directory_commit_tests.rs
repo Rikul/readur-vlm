@@ -3,7 +3,6 @@
 //! or whose subdirectory could not be listed, keeps its previous state (or
 //! none), so the next run lists it again; a stopped run records nothing.
 
-use anyhow::Result;
 use readur::models::{CreateSource, CreateWebDAVDirectory, SourceType};
 use readur::scheduling::source_sync::{SourceSyncService, SyncOutcome};
 use readur::services::webdav::SyncProgress;

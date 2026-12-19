@@ -1,6 +1,6 @@
 use readur::services::webdav::{WebDAVConfig, WebDAVService};
 use wiremock::{MockServer, Mock, ResponseTemplate};
-use wiremock::matchers::{method, path};
+use wiremock::matchers::method;
 
 fn create_test_config() -> WebDAVConfig {
     WebDAVConfig {
@@ -48,17 +48,6 @@ async fn test_recursive_etag_support_detection() {
     // Should succeed and return true for Nextcloud server
     assert!(supports_recursive.is_ok());
     assert_eq!(supports_recursive.unwrap(), true);
-}
-
-#[tokio::test] 
-async fn test_smart_directory_scan_functionality() {
-    let config = create_test_config();
-    let service = WebDAVService::new(config).expect("Failed to create WebDAV service");
-    
-    // Note: This test would require mocking AppState and Database
-    // For now, just test that the service was created successfully
-    // The actual smart scanning logic is tested through integration tests
-    assert!(true); // Service created successfully if we reach here
 }
 
 #[tokio::test]
@@ -112,37 +101,13 @@ async fn test_etag_support_detection_capabilities() {
 }
 
 #[tokio::test]
-async fn test_webdav_service_creation_for_nextcloud() {
-    let mut config = create_test_config();
-    config.server_type = Some("nextcloud".to_string());
-    
-    let service = WebDAVService::new(config).expect("Failed to create WebDAV service");
-    
-    // Test that Nextcloud service can be created successfully
-    // The optimized scanning logic would be tested with proper mocking in integration tests
-    assert!(true); // Service created successfully
-}
-
-#[tokio::test]
 async fn test_webdav_service_creation_for_owncloud() {
     let mut config = create_test_config();
     config.server_type = Some("owncloud".to_string());
     
-    let service = WebDAVService::new(config).expect("Failed to create WebDAV service");
+    let _service = WebDAVService::new(config).expect("Failed to create WebDAV service");
     
     // Test that ownCloud service can be created successfully
     // The optimized scanning logic would be tested with proper mocking in integration tests
-    assert!(true); // Service created successfully
-}
-
-#[tokio::test]
-async fn test_webdav_service_creation_for_generic_servers() {
-    let mut config = create_test_config();
-    config.server_type = Some("generic".to_string());
-    
-    let service = WebDAVService::new(config).expect("Failed to create WebDAV service");
-    
-    // Test that generic WebDAV service can be created successfully
-    // Generic servers use traditional scanning (no smart optimization)
     assert!(true); // Service created successfully
 }

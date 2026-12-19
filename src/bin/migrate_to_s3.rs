@@ -13,7 +13,6 @@
 use anyhow::Result;
 use clap::Parser;
 use std::path::Path;
-use std::collections::{HashMap, VecDeque};
 use uuid::Uuid;
 use tracing::{info, warn, error};
 use serde::{Serialize, Deserialize};
@@ -134,7 +133,7 @@ async fn main() -> Result<()> {
     
     // Get documents to migrate
     info!("🔍 Finding documents to migrate...");
-    let mut documents = if let Some(user_id_str) = &args.user_id {
+    let documents = if let Some(user_id_str) = &args.user_id {
         let user_id = Uuid::parse_str(user_id_str)?;
         db.get_documents_by_user(user_id, args.limit.unwrap_or(1000) as i64, 0).await?
     } else {

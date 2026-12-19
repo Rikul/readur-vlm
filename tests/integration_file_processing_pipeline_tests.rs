@@ -29,6 +29,7 @@ fn get_base_url() -> String {
 const PROCESSING_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Test image structure for pipeline tests
+#[allow(dead_code)]
 struct TestImage {
     filename: String,
     path: String,
@@ -673,7 +674,7 @@ async fn test_multiple_file_format_support() {
         
         // Wait for processing (with shorter timeout for multiple files)
         match client.wait_for_processing(&document_id).await {
-            Ok(processed_doc) => {
+            Ok(_processed_doc) => {
                 println!("✅ {} processed successfully", filename);
                 
                 // Test OCR results
@@ -840,126 +841,32 @@ async fn test_processing_error_recovery() {
     
     println!("✅ User setup complete");
     
-    // Test 1: Empty file
-    println!("🔍 Testing empty file processing...");
-    
-    let empty_result = client.upload_file("", "empty.txt", "text/plain").await;
-    match empty_result {
-        Ok(document) => {
-            println!("✅ Empty file uploaded: {}", document.id);
-            
-            // Try to process empty file
-            match client.wait_for_processing(&document.id.to_string()).await {
-                Ok(processed) => {
-                    println!("✅ Empty file processing completed: {:?}", processed.ocr_status);
-                }
-                Err(e) => {
-                    println!("ℹ️  Empty file processing failed as expected: {}", e);
-                }
-            }
-        }
-        Err(e) => {
-            println!("ℹ️  Empty file upload rejected as expected: {}", e);
-        }
-    }
-    
-    // Test 2: Very large text content
-    println!("🔍 Testing large file processing...");
-    
+    // The worker polls every 5s when idle, so upload every case first and then wait:
+    // waiting after each upload costs one poll interval per case.
     let large_content = "Large file test content. ".repeat(10000);
-    let large_result = client.upload_file(&large_content, "large.txt", "text/plain").await;
-    
-    match large_result {
-        Ok(document) => {
-            println!("✅ Large file uploaded: {} (size: {} bytes)", document.id, document.file_size);
-            
-            // Give more time for large file processing
-            let start = Instant::now();
-            let extended_timeout = Duration::from_secs(180);
-            
-            while start.elapsed() < extended_timeout {
-                let response = client.client
-                    .get(&format!("{}/api/documents", get_base_url()))
-                    .header("Authorization", format!("Bearer {}", client.token.as_ref().unwrap()))
-                    .send()
-                    .await;
-                    
-                if let Ok(resp) = response {
-                    if let Ok(paginated_response) = resp.json::<PaginatedDocumentsResponse>().await {
-                        let docs = paginated_response.documents;
-                        if let Some(doc) = docs.iter().find(|d| d.id.to_string() == document.id.to_string()) {
-                            match doc.ocr_status.as_deref() {
-                                Some("completed") => {
-                                    println!("✅ Large file processing completed");
-                                    break;
-                                }
-                                Some("failed") => {
-                                    println!("ℹ️  Large file processing failed (may be expected for very large files)");
-                                    break;
-                                }
-                                _ => {
-                                    sleep(Duration::from_secs(2)).await;
-                                    continue;
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                sleep(Duration::from_secs(2)).await;
-            }
-        }
-        Err(e) => {
-            println!("ℹ️  Large file upload failed (may be expected): {}", e);
+    let cases = [
+        ("", "empty.txt", "text/plain"),
+        (large_content.as_str(), "large.txt", "text/plain"),
+        ("This is not actually a PDF file content", "fake.pdf", "application/pdf"),
+        ("Content with special filename", "test file with spaces & special chars!@#$%^&*()_+.txt", "text/plain"),
+    ];
+
+    let mut uploaded = Vec::new();
+    for (content, filename, mime_type) in cases {
+        match client.upload_file(content, filename, mime_type).await {
+            Ok(document) => uploaded.push((filename, document.id.to_string())),
+            Err(e) => println!("ℹ️  {} upload rejected: {}", filename, e),
         }
     }
-    
-    // Test 3: Invalid file content but valid MIME type
-    println!("🔍 Testing corrupted file processing...");
-    
-    let corrupted_content = "This is not actually a PDF file content";
-    let corrupted_result = client.upload_file(corrupted_content, "fake.pdf", "application/pdf").await;
-    
-    match corrupted_result {
-        Ok(document) => {
-            println!("✅ Corrupted file uploaded: {}", document.id);
-            
-            // Processing should handle the mismatch gracefully
-            match client.wait_for_processing(&document.id.to_string()).await {
-                Ok(processed) => {
-                    println!("✅ Corrupted file processed: {:?}", processed.ocr_status);
-                }
-                Err(e) => {
-                    println!("ℹ️  Corrupted file processing failed as expected: {}", e);
-                }
-            }
-        }
-        Err(e) => {
-            println!("ℹ️  Corrupted file upload handled: {}", e);
+    assert!(!uploaded.is_empty(), "every upload was rejected");
+
+    // Completing and failing are both a recovery; being left unprocessed is not.
+    for (filename, id) in &uploaded {
+        if let Err(e) = client.wait_for_processing(id).await {
+            assert_eq!(e.to_string(), "Processing failed", "{} never reached a final status", filename);
         }
     }
-    
-    // Test 4: Special characters in filename
-    println!("🔍 Testing special characters in filename...");
-    
-    let special_filename = "test file with spaces & special chars!@#$%^&*()_+.txt";
-    let special_result = client.upload_file("Content with special filename", special_filename, "text/plain").await;
-    
-    match special_result {
-        Ok(document) => {
-            println!("✅ File with special characters uploaded: {}", document.id);
-            println!("✅ Filename preserved: {}", document.filename);
-            
-            match client.wait_for_processing(&document.id.to_string()).await {
-                Ok(_) => println!("✅ Special filename file processed successfully"),
-                Err(e) => println!("⚠️  Special filename file processing failed: {}", e),
-            }
-        }
-        Err(e) => {
-            println!("ℹ️  Special filename upload handled: {}", e);
-        }
-    }
-    
+
     println!("🎉 Processing error recovery test completed!");
 }
 
@@ -981,7 +888,9 @@ async fn test_pipeline_performance_monitoring() {
     ];
     
     let mut performance_results = Vec::new();
-    
+    let mut uploads = Vec::new();
+
+    // Upload everything before waiting, so the files share one worker poll.
     for (content, filename) in &test_files {
         println!("📤 Testing performance for {}...", filename);
         
@@ -991,10 +900,11 @@ async fn test_pipeline_performance_monitoring() {
             .expect("Failed to upload file for performance test");
         
         let upload_time = upload_start.elapsed();
-        let processing_start = Instant::now();
-        
         println!("✅ {} uploaded in {:?}", filename, upload_time);
-        
+        uploads.push((content, filename, document, upload_time, Instant::now()));
+    }
+
+    for (content, filename, document, upload_time, processing_start) in uploads {
         // Wait for processing and measure time
         match client.wait_for_processing(&document.id.to_string()).await {
             Ok(processed_doc) => {
@@ -1330,7 +1240,6 @@ async fn test_real_test_images_processing() {
                 if let Ok(ocr_results) = client.get_ocr_results(&document.id.to_string()).await {
                     if let Some(ocr_text) = ocr_results["ocr_text"].as_str() {
                         let normalized_ocr = ocr_text.trim().to_lowercase();
-                        let normalized_expected = test_image.expected_content.as_ref().map(|s| s.trim().to_lowercase()).unwrap_or_default();
                         
                         println!("🔍 OCR extracted: '{}'", ocr_text);
                         println!("🎯 Expected: '{}'", test_image.expected_content.as_ref().unwrap_or(&"None".to_string()));

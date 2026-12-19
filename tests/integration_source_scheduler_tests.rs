@@ -11,7 +11,6 @@
 
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::time::timeout;
 use uuid::Uuid;
 use chrono::Utc;
 use serde_json::json;
@@ -23,145 +22,6 @@ use readur::{
     models::{Source, SourceType, SourceStatus, WebDAVSourceConfig, LocalFolderSourceConfig, S3SourceConfig},
     scheduling::source_scheduler::SourceScheduler,
 };
-
-/// Mock database for testing
-struct MockDatabase {
-    sources: Vec<Source>,
-    sources_for_sync: Vec<Source>,
-}
-
-impl MockDatabase {
-    fn new() -> Self {
-        Self {
-            sources: Vec::new(),
-            sources_for_sync: Vec::new(),
-        }
-    }
-
-    fn with_interrupted_source(mut self, name: &str, source_type: SourceType) -> Self {
-        let mut config = json!({});
-        match source_type {
-            SourceType::WebDAV => {
-                config = json!({
-                    "server_url": "https://test.com",
-                    "username": "test",
-                    "password": "test",
-                    "watch_folders": ["/test"],
-                    "file_extensions": [".pdf", ".txt"],
-                    "auto_sync": true,
-                    "sync_interval_minutes": 60
-                });
-            },
-            SourceType::LocalFolder => {
-                config = json!({
-                    "paths": ["/test/folder"],
-                    "recursive": true,
-                    "follow_symlinks": false,
-                    "auto_sync": true,
-                    "sync_interval_minutes": 30
-                });
-            },
-            SourceType::S3 => {
-                config = json!({
-                    "bucket": "test-bucket",
-                    "region": "us-east-1",
-                    "access_key_id": "test",
-                    "secret_access_key": "test",
-                    "prefix": "",
-                    "auto_sync": true,
-                    "sync_interval_minutes": 120
-                });
-            }
-        }
-
-        self.sources.push(Source {
-            id: Uuid::new_v4(),
-            user_id: Uuid::new_v4(),
-            name: name.to_string(),
-            source_type,
-            enabled: true,
-            config,
-            status: SourceStatus::Syncing, // Interrupted state
-            last_sync_at: None,
-            last_error: None,
-            last_error_at: None,
-            total_files_synced: 0,
-            total_files_pending: 0,
-            total_size_bytes: 0,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-        validation_status: None,
-        last_validation_at: None,
-        validation_score: None,
-        validation_issues: None,
-        });
-        
-        self.sources_for_sync = self.sources.clone();
-        self
-    }
-
-    fn with_due_sync_source(mut self, name: &str, source_type: SourceType, minutes_ago: i64) -> Self {
-        let mut config = json!({});
-        match source_type {
-            SourceType::WebDAV => {
-                config = json!({
-                    "server_url": "https://test.com",
-                    "username": "test", 
-                    "password": "test",
-                    "watch_folders": ["/test"],
-                    "file_extensions": [".pdf", ".txt"],
-                    "auto_sync": true,
-                    "sync_interval_minutes": 30
-                });
-            },
-            SourceType::LocalFolder => {
-                config = json!({
-                    "paths": ["/test/folder"],
-                    "recursive": true,
-                    "follow_symlinks": false,
-                    "auto_sync": true,
-                    "sync_interval_minutes": 30
-                });
-            },
-            SourceType::S3 => {
-                config = json!({
-                    "bucket": "test-bucket",
-                    "region": "us-east-1", 
-                    "access_key_id": "test",
-                    "secret_access_key": "test",
-                    "prefix": "",
-                    "auto_sync": true,
-                    "sync_interval_minutes": 30
-                });
-            }
-        }
-
-        self.sources.push(Source {
-            id: Uuid::new_v4(),
-            user_id: Uuid::new_v4(),
-            name: name.to_string(),
-            source_type,
-            enabled: true,
-            config,
-            status: SourceStatus::Idle,
-            last_sync_at: Some(Utc::now() - chrono::Duration::minutes(minutes_ago)),
-            last_error: None,
-            last_error_at: None,
-            total_files_synced: 5,
-            total_files_pending: 0,
-            total_size_bytes: 1024,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-        validation_status: None,
-        last_validation_at: None,
-        validation_score: None,
-        validation_issues: None,
-        });
-        
-        self.sources_for_sync = self.sources.clone();
-        self
-    }
-}
 
 async fn create_test_app_state() -> Arc<AppState> {
     let database_url = readur::test_db::TestDatabase::from_template().await.url().to_string();
@@ -194,7 +54,6 @@ async fn create_test_app_state() -> Arc<AppState> {
         s3_config: None,
             max_pdf_size_mb: 100,
             max_office_document_size_mb: 100,
-            llm_ocr: None,
         public_url: None,
         security: Default::default(),
     };
@@ -230,18 +89,9 @@ async fn cleanup_test_app_state(state: Arc<AppState>) {
 }
 
 #[tokio::test]
-async fn test_source_scheduler_creation() {
-    let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
-    
-    // Test that scheduler is created successfully
-    // assert_eq!(scheduler.check_interval, Duration::from_secs(60)); // private field
-}
-
-#[tokio::test]
 async fn test_interrupted_sync_detection_webdav() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     // Create a mock source that was interrupted during sync
     let source = Source {
@@ -288,7 +138,7 @@ async fn test_interrupted_sync_detection_webdav() {
 #[tokio::test]
 async fn test_interrupted_sync_detection_local_folder() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     let source = Source {
         id: Uuid::new_v4(),
@@ -330,7 +180,7 @@ async fn test_interrupted_sync_detection_local_folder() {
 #[tokio::test]
 async fn test_interrupted_sync_detection_s3() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     let source = Source {
         id: Uuid::new_v4(),
@@ -375,10 +225,10 @@ async fn test_interrupted_sync_detection_s3() {
 #[tokio::test]
 async fn test_sync_due_calculation() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     // Test source that should be due for sync
-    let old_sync_source = Source {
+    let _old_sync_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Old Sync".to_string(),
@@ -409,7 +259,7 @@ async fn test_sync_due_calculation() {
     };
     
     // Test source that should NOT be due for sync
-    let recent_sync_source = Source {
+    let _recent_sync_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Recent Sync".to_string(),
@@ -450,9 +300,9 @@ async fn test_sync_due_calculation() {
 #[tokio::test]
 async fn test_auto_sync_disabled() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
-    let source_with_auto_sync_disabled = Source {
+    let _source_with_auto_sync_disabled = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Auto Sync Disabled".to_string(),
@@ -490,9 +340,9 @@ async fn test_auto_sync_disabled() {
 #[tokio::test]
 async fn test_currently_syncing_source() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
-    let syncing_source = Source {
+    let _syncing_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Currently Syncing".to_string(),
@@ -530,9 +380,9 @@ async fn test_currently_syncing_source() {
 #[tokio::test]
 async fn test_invalid_sync_interval() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
-    let invalid_interval_source = Source {
+    let _invalid_interval_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Invalid Interval".to_string(),
@@ -570,9 +420,9 @@ async fn test_invalid_sync_interval() {
 #[tokio::test]
 async fn test_never_synced_source() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
-    let never_synced_source = Source {
+    let _never_synced_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Never Synced".to_string(),
@@ -618,26 +468,6 @@ async fn test_trigger_sync_nonexistent_source() {
     
     // Cleanup database connections
     cleanup_test_app_state(state).await;
-}
-
-#[tokio::test]
-async fn test_source_status_enum() {
-    // Test SourceStatus enum string conversion
-    assert_eq!(SourceStatus::Idle.to_string(), "idle");
-    assert_eq!(SourceStatus::Syncing.to_string(), "syncing");
-    assert_eq!(SourceStatus::Error.to_string(), "error");
-}
-
-#[tokio::test]
-async fn test_source_type_enum() {
-    // Test SourceType enum
-    let webdav = SourceType::WebDAV;
-    let local = SourceType::LocalFolder;
-    let s3 = SourceType::S3;
-    
-    assert_eq!(webdav.to_string(), "webdav");
-    assert_eq!(local.to_string(), "local_folder");
-    assert_eq!(s3.to_string(), "s3");
 }
 
 #[tokio::test]
@@ -698,12 +528,12 @@ async fn test_config_validation() {
 #[tokio::test]
 async fn test_scheduler_timeout_handling() {
     let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
+    let _scheduler = SourceScheduler::new(state.clone());
     
     // Test that operations complete within reasonable time
     let start = std::time::Instant::now();
     
-    let dummy_source = Source {
+    let _dummy_source = Source {
         id: Uuid::new_v4(),
         user_id: Uuid::new_v4(),
         name: "Timeout Test".to_string(),

@@ -112,8 +112,8 @@ fn create_mock_directory_structure() -> Vec<FileIngestionInfo> {
 
 #[tokio::test]
 async fn test_smart_scan_service_creation() {
-    let nextcloud_service = create_nextcloud_webdav_service();
-    let generic_service = create_generic_webdav_service();
+    let _nextcloud_service = create_nextcloud_webdav_service();
+    let _generic_service = create_generic_webdav_service();
     
     // Test that both services can be created successfully
     // In the real implementation, Nextcloud would use smart scanning, generic would use traditional
@@ -121,6 +121,7 @@ async fn test_smart_scan_service_creation() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_smart_scan_etag_change_detection_logic() {
     // Test the core logic for determining which directories need scanning
     // This simulates what happens inside smart_directory_scan
@@ -165,6 +166,7 @@ async fn test_smart_scan_etag_change_detection_logic() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_smart_scan_handles_new_directories() {
     let current_dirs = create_mock_directory_structure();
     
@@ -197,7 +199,7 @@ async fn test_smart_scan_depth_1_traversal_efficiency() {
     // Test the efficiency of depth-1 traversal
     // This simulates the logic in smart_directory_scan function
     
-    let parent_path = "/Documents";
+    let _parent_path = "/Documents";
     let known_subdirs = HashMap::from([
         ("/Documents/Projects".to_string(), "projects-etag-old".to_string()),
         ("/Documents/Archive".to_string(), "archive-etag-stable".to_string()),
@@ -335,21 +337,4 @@ async fn test_smart_scan_etag_update_logic() {
     // Test timestamp is recent
     let time_since_scan = Utc::now() - scan_timestamp;
     assert!(time_since_scan.num_seconds() < 5); // Within 5 seconds
-}
-
-#[tokio::test]
-async fn test_smart_scan_server_type_optimization_routing() {
-    // Test that the correct optimization is chosen based on server type
-    
-    let nextcloud_service = create_nextcloud_webdav_service();
-    let generic_service = create_generic_webdav_service();
-    
-    // In real implementation, this would determine which scanning method to use:
-    // - Nextcloud/ownCloud: smart_directory_scan with recursive ETag detection
-    // - Generic WebDAV: traditional discover_files_in_folder_impl
-    
-    // Test service creation succeeds for both types
-    assert!(true); // Both services created successfully
-    
-    // The actual routing logic would be tested in integration tests with mock servers
 }

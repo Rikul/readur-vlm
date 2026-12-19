@@ -13,12 +13,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
-use chrono::Utc;
 use serde_json::json;
 use tokio::time::sleep;
 use axum::{
     body::Body,
-    extract::Path,
     http::{Request, StatusCode},
     Router,
 };
@@ -26,10 +24,8 @@ use tower::ServiceExt;
 
 use readur::{
     AppState,
-    config::Config,
     db::Database,
     models::{Source, SourceType, SourceStatus, User, CreateSource, CreateUser, UserRole},
-    auth::Claims,
     test_helpers::create_test_config_with_db,
 };
 

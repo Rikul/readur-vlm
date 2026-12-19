@@ -6,7 +6,7 @@
  */
 
 use reqwest::Client;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use uuid::Uuid;
@@ -20,6 +20,7 @@ fn get_base_url() -> String {
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Test client for OCR corruption scenarios
+#[allow(dead_code)]
 struct OcrTestClient {
     client: Client,
     token: Option<String>,
@@ -472,7 +473,7 @@ End of Document {}
     }
     
     // Check each document for corruption
-    for (doc_id, expected_content, ocr_result) in results {
+    for (doc_id, _expected_content, ocr_result) in results {
         let actual_ocr_text = ocr_result["ocr_text"].as_str().unwrap_or("");
         let filename = ocr_result["filename"].as_str().unwrap_or("unknown");
         

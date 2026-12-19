@@ -1149,7 +1149,8 @@
       "ocr": "OCR",
       "server": "Server",
       "users": "Benutzer",
-      "account": "Konto"
+      "account": "Konto",
+      "vision": "Vision-Modell"
     },
     "summary": {
       "advanced": "Fenster {{w}} · Morphologie {{m}} · Ausgleich {{h}} · Bilder speichern {{s}}",
@@ -1208,6 +1209,47 @@
       "tooManyAttempts": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
       "updatePassword": "Passwort aktualisieren",
       "wrongCurrentPassword": "Das aktuelle Passwort ist falsch"
+    },
+    "vision": {
+      "intro": "PDFs und Bilder mit einem Vision-Sprachmodell über eine OpenAI-kompatible API transkribieren. Änderungen gelten ab dem nächsten Dokument; ein Neustart ist nicht nötig.",
+      "enabled": "Vision-Modell für OCR verwenden",
+      "enabledHelp": "Dokumente werden zuerst vom Modell transkribiert. Schlägt das Modell fehl oder überschreitet es das Zeitlimit, wird Tesseract verwendet.",
+      "apiUrl": "API-URL",
+      "apiUrlHelp": "Basis-URL einer OpenAI-kompatiblen API, z. B. Ollama, vLLM oder OpenRouter.",
+      "model": "Modell",
+      "modelHelp": "Ein Modell, das Bilder verarbeiten kann.",
+      "apiKey": "API-Schlüssel",
+      "apiKeyStored": "Ein Schlüssel ist gespeichert. Leer lassen, um ihn beizubehalten.",
+      "apiKeyHelp": "Leer lassen, wenn die API keinen Schlüssel benötigt.",
+      "removeKey": "Gespeicherten Schlüssel entfernen",
+      "fileTypes": "An das Modell gesendete Dateien",
+      "fileTypesHelp": "Andere Dateien durchlaufen die normale OCR-Pipeline.",
+      "fileTypesAll": "Bilder und PDFs",
+      "fileTypesImages": "Nur Bilder",
+      "timeout": "Zeitlimit pro Seite (Sekunden)",
+      "timeoutHelp": "Dauert eine Seite länger, übernimmt Tesseract.",
+      "concurrent": "Gleichzeitige Anfragen",
+      "concurrentHelp": "Anfragen, die über alle OCR-Aufträge hinweg gleichzeitig gesendet werden. An die Parallelität des Servers anpassen.",
+      "prompt": "Prompt",
+      "promptHelp": "Wird mit jeder Seite gesendet. Leer lassen, um den integrierten Prompt zu verwenden.",
+      "useDefaultPrompt": "Integrierten Prompt verwenden",
+      "groups": {
+        "connection": "Verbindung",
+        "processing": "Verarbeitung",
+        "prompt": "Prompt"
+      },
+      "summary": {
+        "on": "an · {{model}} auf {{host}}",
+        "off": "aus · nur Tesseract",
+        "processing": "{{types}} · {{timeout}} s pro Seite · {{requests}} gleichzeitig",
+        "defaultPrompt": "integriert",
+        "customPrompt": "eigener"
+      },
+      "messages": {
+        "loadFailed": "Die Einstellungen des Vision-Modells konnten nicht geladen werden",
+        "saveFailed": "Die Einstellungen des Vision-Modells konnten nicht gespeichert werden",
+        "saved": "Einstellungen des Vision-Modells gespeichert"
+      }
     }
   },
   "labels": {

@@ -222,7 +222,7 @@ async fn get_webdav_sync_status(
     info!("Getting WebDAV sync status for user: {}", auth_user.user.username);
 
     // Check if WebDAV is configured
-    let webdav_config = match get_user_webdav_config(&state, auth_user.user.id).await {
+    let _webdav_config = match get_user_webdav_config(&state, auth_user.user.id).await {
         Ok(config) => config,
         Err(_) => {
             return Ok(Json(WebDAVSyncStatus {

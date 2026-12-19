@@ -11,7 +11,6 @@
  */
 
 use std::sync::Arc;
-use std::collections::HashMap;
 use uuid::Uuid;
 use chrono::Utc;
 use serde_json::json;
@@ -158,7 +157,6 @@ async fn create_test_app_state() -> Arc<AppState> {
         s3_config: None,
             max_pdf_size_mb: 100,
             max_office_document_size_mb: 100,
-            llm_ocr: None,
         public_url: None,
         security: Default::default(),
     };
@@ -189,7 +187,7 @@ async fn create_test_app_state() -> Arc<AppState> {
 #[tokio::test]
 async fn test_source_sync_service_creation() {
     let state = create_test_app_state().await;
-    let sync_service = SourceSyncService::new(state.clone());
+    let _sync_service = SourceSyncService::new(state.clone());
     
     // Test that sync service is created successfully
     // We can't access private fields, but we can test public interface
@@ -324,6 +322,7 @@ fn test_sync_metrics_structure() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct SyncMetrics {
     source_id: Uuid,
     source_type: SourceType,
@@ -339,6 +338,7 @@ struct SyncMetrics {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct SyncError {
     file_path: String,
     error_message: String,
@@ -513,6 +513,7 @@ fn test_sync_performance_monitoring() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct SyncPerformanceData {
     throughput_mbps: f64,
     files_per_second: f64,

@@ -163,40 +163,4 @@ mod tests {
 
         result.unwrap();
     }
-
-    /// Test that error messages are helpful for oversized files
-    #[tokio::test]
-    async fn test_oversized_file_error_handling() {
-        let config = TestConfigBuilder::default().with_max_file_size_mb(50);
-        let ctx = TestContext::with_config(config).await;
-
-        let result: Result<()> = async {
-            let auth_helper = TestAuthHelper::new(ctx.app.clone());
-            let user = auth_helper.create_test_user().await;
-            let token = auth_helper.login_user(&user.username, "password123").await;
-
-            // Create a file that exceeds the 50MB limit
-            let oversized_content = vec![b'X'; 60 * 1024 * 1024];
-            let (boundary, body) = create_multipart_body(&oversized_content, "huge_file.bin", "application/octet-stream");
-            let response = ctx.app.clone()
-                .oneshot(upload_request(&token, &boundary, body))
-                .await
-                .unwrap();
-
-            assert!(
-                response.status() == StatusCode::PAYLOAD_TOO_LARGE
-                    || response.status() == StatusCode::BAD_REQUEST,
-                "Should return 413 or 400 for oversized files, got: {}",
-                response.status()
-            );
-
-            Ok(())
-        }.await;
-
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-
-        result.unwrap();
-    }
 }

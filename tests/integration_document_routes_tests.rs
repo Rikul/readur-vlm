@@ -7,22 +7,6 @@ mod document_routes_deletion_tests {
     use serde_json::json;
     use uuid::Uuid;
 
-    // Mock implementations for testing
-    struct MockAppState {
-        // Add fields that AppState would have for testing
-        pub delete_results: std::collections::HashMap<Uuid, bool>,
-        pub bulk_delete_results: std::collections::HashMap<Vec<Uuid>, Vec<Document>>,
-    }
-
-    impl MockAppState {
-        fn new() -> Self {
-            Self {
-                delete_results: std::collections::HashMap::new(),
-                bulk_delete_results: std::collections::HashMap::new(),
-            }
-        }
-    }
-
     fn create_test_user(role: UserRole) -> User {
         User {
             id: Uuid::new_v4(),
@@ -562,8 +546,8 @@ mod document_routes_deletion_tests {
         #[test]
         fn test_preview_mode_behavior() {
             let user = create_test_user(UserRole::User);
-            let doc1 = create_low_confidence_document(user.id, 20.0);
-            let doc2 = create_low_confidence_document(user.id, 10.0);
+            let _doc1 = create_low_confidence_document(user.id, 20.0);
+            let _doc2 = create_low_confidence_document(user.id, 10.0);
 
             let preview_request = DeleteLowConfidenceRequest {
                 max_confidence: 30.0,
@@ -637,7 +621,7 @@ mod document_routes_deletion_tests {
             ];
 
             for (confidence, description) in invalid_confidence_cases {
-                let request = DeleteLowConfidenceRequest {
+                let _request = DeleteLowConfidenceRequest {
                     max_confidence: confidence,
                     preview_only: Some(false),
                 };
@@ -801,7 +785,7 @@ mod document_routes_deletion_tests {
         #[test]
         fn test_delete_failed_ocr_error_scenarios() {
             // Test with no failed documents
-            let no_failed_docs_request = json!({
+            let _no_failed_docs_request = json!({
                 "preview_only": true
             });
 
@@ -877,7 +861,7 @@ mod document_routes_deletion_tests {
             failed_doc.ocr_error = Some("OCR processing failed due to corrupted image".to_string());
             
             // Expected ignored file reason should include the error
-            let expected_reason = "deleted due to failed OCR processing: OCR processing failed due to corrupted image";
+            let _expected_reason = "deleted due to failed OCR processing: OCR processing failed due to corrupted image";
             
             // In the actual implementation, this would be tested by verifying the ignored file record
             assert!(failed_doc.ocr_error.is_some());
@@ -888,7 +872,7 @@ mod document_routes_deletion_tests {
             failed_no_error_doc.ocr_error = None;
             
             // Should use generic reason
-            let expected_generic_reason = "deleted due to failed OCR processing";
+            let _expected_generic_reason = "deleted due to failed OCR processing";
             
             // Both should result in appropriate ignored file records
             assert_eq!(failed_doc.ocr_status, Some("failed".to_string()));

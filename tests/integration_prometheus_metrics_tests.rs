@@ -1,7 +1,6 @@
 use reqwest::{Client, StatusCode};
 use regex::Regex;
 use std::collections::HashSet;
-use serde_json::json;
 use uuid;
 
 use readur::models::{LoginRequest, LoginResponse, UserRole};
@@ -475,26 +474,4 @@ async fn test_metrics_endpoint_requires_auth() {
         .await
         .expect("Failed to send request");
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-}
-
-// Helper to validate metric value ranges
-fn assert_metric_in_range(body: &str, metric_name: &str, min: f64, max: f64) {
-    let regex = Regex::new(&format!(r"^{}\s+([-0-9.+eE]+)", regex::escape(metric_name))).unwrap();
-    
-    for line in body.lines() {
-        if let Some(captures) = regex.captures(line) {
-            let value: f64 = captures.get(1).unwrap().as_str().parse().unwrap();
-            assert!(
-                value >= min && value <= max,
-                "Metric '{}' value {} is out of range [{}, {}]",
-                metric_name,
-                value,
-                min,
-                max
-            );
-            return;
-        }
-    }
-    
-    panic!("Metric '{}' not found", metric_name);
 }

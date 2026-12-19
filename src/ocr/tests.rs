@@ -1,13 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use super::super::*;
-    use crate::ocr::error::{OcrError, OcrDiagnostics, CpuFeatures};
+    use crate::ocr::error::{OcrError, CpuFeatures};
     use crate::ocr::health::OcrHealthChecker;
     use crate::ocr::image_ocr::ImageOcrService;
     use std::env;
-    use tempfile::TempDir;
-    use std::fs;
-    use std::time::Duration;
 
 
     #[test]
@@ -100,14 +96,6 @@ mod tests {
         
         // This should timeout quickly
         // Note: Actual test depends on having a test image file
-    }
-
-    #[tokio::test]
-    async fn test_enhanced_ocr_image_validation() {
-        let _service = ImageOcrService::new();
-        
-        // Test that the service can be created
-        // Actual OCR tests would need test images
     }
 
     #[test]
@@ -264,10 +252,8 @@ mod tests {
         
         let result = health_checker.get_available_languages();
         match result {
-            Ok(languages) => {
-                // If tesseract is installed, we should get a list
-                assert!(languages.len() >= 0);
-            }
+            // If tesseract is installed, we should get a list
+            Ok(_) => {}
             Err(OcrError::TesseractNotInstalled) => {
                 // This is expected in CI environments without tesseract
             }

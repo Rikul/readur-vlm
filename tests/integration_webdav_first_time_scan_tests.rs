@@ -241,10 +241,10 @@ async fn create_test_database() -> Result<(Database, Uuid)> {
 #[tokio::test]
 async fn test_first_time_directory_scan_with_subdirectories() {
     let (database, user_id) = create_test_database().await.unwrap();
-    let service = create_test_webdav_service();
+    let _service = create_test_webdav_service();
     
     // Mock the scenario where we have files but no previously tracked directories
-    let mock_files = mock_realistic_directory_structure();
+    let _mock_files = mock_realistic_directory_structure();
     
     // Simulate the check_subdirectories_for_changes scenario:
     // 1. Directory ETag is unchanged (so we think it's unchanged)
@@ -295,6 +295,7 @@ async fn test_first_time_directory_scan_with_subdirectories() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_subdirectory_tracking_after_full_scan() {
     let (database, user_id) = create_test_database().await.unwrap();
     let service = create_test_webdav_service();
@@ -425,6 +426,7 @@ async fn test_direct_child_identification_edge_cases() {
 }
 
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_file_count_accuracy_per_directory() {
     let service = create_test_webdav_service();
     let mock_files = mock_realistic_directory_structure();
@@ -470,6 +472,7 @@ async fn test_file_count_accuracy_per_directory() {
 }
 
 #[tokio::test] 
+#[allow(deprecated)]
 async fn test_size_calculation_accuracy() {
     let service = create_test_webdav_service();
     let mock_files = mock_realistic_directory_structure();

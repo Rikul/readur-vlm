@@ -11,103 +11,12 @@
  */
 
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
-use std::time::{Duration, SystemTime, Instant};
+use std::time::Duration;
 use std::thread;
 use uuid::Uuid;
-use chrono::Utc;
-use serde_json::json;
 use tokio::time::{sleep, timeout};
-use tokio::sync::mpsc;
 
-use readur::{
-    AppState,
-    config::Config,
-    db::Database,
-    models::{Source, SourceType, SourceStatus, WebDAVSourceConfig},
-    scheduling::source_scheduler::SourceScheduler,
-    test_helpers::create_test_config_with_db,
-};
-
-/// Create a test app state
-async fn create_test_app_state() -> Arc<AppState> {
-    let mut config = create_test_config_with_db("sqlite::memory:");
-    config.server_address = "127.0.0.1:8080".to_string();
-    config.jwt_secret = "test_secret".to_string();
-
-    let db = Database::new(&config.database_url).await.unwrap();
-    
-    // Create file service
-    let storage_config = readur::storage::StorageConfig::Local { upload_path: config.upload_path.clone() };
-    let storage_backend = readur::storage::factory::create_storage_backend(storage_config).await.unwrap();
-    let file_service = Arc::new(readur::services::file_service::FileService::with_storage(config.upload_path.clone(), storage_backend));
-    
-    let queue_service = Arc::new(readur::ocr::queue::OcrQueueService::new(db.clone(), db.pool.clone(), 2, file_service.clone(), 100, 100, 300));
-    let sync_progress_tracker = Arc::new(readur::services::sync_progress_tracker::SyncProgressTracker::new());
-    Arc::new(AppState {
-        db,
-        config,
-        file_service,
-        webdav_scheduler: None,
-        source_scheduler: None,
-        queue_service,
-        oidc_client: None,
-        sync_progress_tracker,
-        user_watch_service: None,
-        webdav_metrics_collector: None,
-        rate_limiters: readur::rate_limit::RateLimiters::new(),
-    })
-}
-
-/// Create a test source for cancellation testing
-fn create_test_source_for_cancellation(user_id: Uuid) -> Source {
-    Source {
-        id: Uuid::new_v4(),
-        user_id,
-        name: "Cancellable Test Source".to_string(),
-        source_type: SourceType::WebDAV,
-        enabled: true,
-        config: json!({
-            "server_url": "https://cloud.example.com",
-            "username": "testuser",
-            "password": "testpass",
-            "watch_folders": ["/Documents"],
-            "file_extensions": [".pdf", ".txt", ".jpg"],
-            "auto_sync": true,
-            "sync_interval_minutes": 60,
-            "server_type": "nextcloud"
-        }),
-        status: SourceStatus::Syncing,
-        last_sync_at: Some(Utc::now()),
-        last_error: None,
-        last_error_at: None,
-        total_files_synced: 10,
-        total_files_pending: 25, // Many files still to sync
-        total_size_bytes: 100_000_000, // 100MB
-        created_at: Utc::now() - chrono::Duration::hours(1),
-        updated_at: Utc::now(),
-        validation_status: None,
-        last_validation_at: None,
-        validation_score: None,
-        validation_issues: None,
-    }
-}
-
-#[tokio::test]
-async fn test_cancellation_token_basic() {
-    // Test basic cancellation token functionality
-    let cancellation_token = Arc::new(AtomicBool::new(false));
-    
-    // Initially not cancelled
-    assert!(!cancellation_token.load(Ordering::Relaxed));
-    
-    // Cancel the operation
-    cancellation_token.store(true, Ordering::Relaxed);
-    assert!(cancellation_token.load(Ordering::Relaxed));
-    
-    // Test that cancelled operations should stop
-    let should_continue = !cancellation_token.load(Ordering::Relaxed);
-    assert!(!should_continue, "Cancelled operation should not continue");
-}
+use readur::models::SourceStatus;
 
 #[tokio::test]
 async fn test_graceful_download_cancellation() {
@@ -148,7 +57,7 @@ async fn simulate_download_with_cancellation(
     let mut bytes_downloaded: u64 = 0;
     let mut files_downloaded: u32 = 0;
     
-    for i in 0..total_files {
+    for _i in 0..total_files {
         // Check cancellation before each file
         if cancellation_token.load(Ordering::Relaxed) {
             return DownloadResult {
@@ -183,6 +92,7 @@ async fn simulate_download_with_cancellation(
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct DownloadProgress {
     files_downloaded: u32,
     bytes_downloaded: u64,
@@ -202,6 +112,7 @@ impl DownloadProgress {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 struct DownloadResult {
     was_cancelled: bool,
     bytes_downloaded: u64,
@@ -247,6 +158,7 @@ async fn test_ocr_continues_after_sync_cancellation() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct OcrJob {
     id: Uuid,
     file_path: String,
@@ -297,7 +209,7 @@ async fn process_ocr_queue(ocr_queue: Arc<Mutex<OcrQueue>>) {
             queue.pending_jobs.pop()
         };
         
-        if let Some(job) = job {
+        if let Some(_job) = job {
             // Simulate OCR processing
             sleep(Duration::from_millis(50)).await;
             
@@ -457,6 +369,7 @@ fn test_cancellation_signal_propagation() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 enum WorkerMessage {
     Progress(u32),
     Completed(u32),
@@ -610,6 +523,7 @@ impl ResourceTracker {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 struct WorkResult {
     was_cancelled: bool,
     work_completed: u32,

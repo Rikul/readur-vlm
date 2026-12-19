@@ -35,14 +35,12 @@ struct SessionEvent {
     success: bool,
     duration_ms: u64,
     files_count: u32,
-    bytes_count: u64,
 }
 
 /// Minimal request event for time-window calculations
 #[derive(Debug, Clone)]
 struct RequestEvent {
     timestamp: u64,
-    success: bool,
     duration_ms: u64,
 }
 
@@ -172,7 +170,6 @@ impl WebDAVMetrics {
             success,
             duration_ms,
             files_count,
-            bytes_count,
         });
         
         // Invalidate cache
@@ -193,7 +190,6 @@ impl WebDAVMetrics {
         let mut recent = self.recent_requests.write().await;
         recent.push(RequestEvent {
             timestamp,
-            success,
             duration_ms,
         });
         
@@ -347,7 +343,6 @@ impl Default for WebDAVMetrics {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::time::{sleep, Duration};
 
     #[tokio::test]
     async fn test_basic_session_recording() {
@@ -420,7 +415,6 @@ mod tests {
             success: true,
             duration_ms: 1000,
             files_count: 1,
-            bytes_count: 100,
         });
         
         buffer.push(SessionEvent {
@@ -428,7 +422,6 @@ mod tests {
             success: false,
             duration_ms: 2000,
             files_count: 0,
-            bytes_count: 0,
         });
         
         // Should have 2 items
@@ -441,7 +434,6 @@ mod tests {
             success: true,
             duration_ms: 3000,
             files_count: 2,
-            bytes_count: 200,
         });
         
         buffer.push(SessionEvent {
@@ -449,7 +441,6 @@ mod tests {
             success: true,
             duration_ms: 4000,
             files_count: 3,
-            bytes_count: 300,
         });
         
         // Should still have only 3 items (capacity limit)

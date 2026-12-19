@@ -12,15 +12,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
-use chrono::Utc;
-use serde_json::json;
 use tokio::time::sleep;
 
 use readur::{
     AppState,
-    config::Config,
     db::Database,
-    models::{Source, SourceType, SourceStatus, WebDAVSourceConfig},
+    models::SourceStatus,
     scheduling::source_scheduler::SourceScheduler,
     test_helpers::create_test_config_with_db,
 };
@@ -65,49 +62,6 @@ async fn create_test_app_state() -> Arc<AppState> {
     })
 }
 
-/// Create a test source for stop sync testing
-fn create_test_source_for_stop_sync(user_id: Uuid) -> Source {
-    Source {
-        id: Uuid::new_v4(),
-        user_id,
-        name: "Test Source for Stop Sync".to_string(),
-        source_type: SourceType::WebDAV,
-        enabled: true,
-        config: json!({
-            "server_url": "https://cloud.example.com",
-            "username": "testuser",
-            "password": "testpass",
-            "watch_folders": ["/Documents"],
-            "file_extensions": [".pdf", ".txt"],
-            "auto_sync": true,
-            "sync_interval_minutes": 60,
-            "server_type": "nextcloud"
-        }),
-        status: SourceStatus::Idle,
-        last_sync_at: None,
-        last_error: None,
-        last_error_at: None,
-        total_files_synced: 0,
-        total_files_pending: 0,
-        total_size_bytes: 0,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
-        validation_status: None,
-        last_validation_at: None,
-        validation_score: None,
-        validation_issues: None,
-    }
-}
-
-#[tokio::test]
-async fn test_source_scheduler_creation_with_cancellation() {
-    let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
-    
-    // Test that scheduler is created successfully
-    assert!(true); // If we get here, creation succeeded
-}
-
 #[test]
 fn test_stop_sync_api_endpoint_structure() {
     // Test that the API endpoint structure is correct
@@ -134,6 +88,7 @@ fn test_source_status_transitions_for_cancellation() {
     
     // Initial state: Source is syncing
     let mut status = SourceStatus::Syncing;
+    assert_eq!(status, SourceStatus::Syncing);
     
     // After cancellation: Source should be idle
     status = SourceStatus::Idle;
@@ -151,6 +106,7 @@ fn test_cancellation_reasons() {
     // Test different cancellation scenarios
     
     #[derive(Debug, PartialEq)]
+    #[allow(dead_code)]
     enum CancellationReason {
         UserRequested,
         ServerShutdown,
@@ -284,6 +240,7 @@ fn test_ocr_continuation_after_sync_cancellation() {
     }
     
     let mut status = ProcessingStatus::SyncActive;
+    assert_eq!(status, ProcessingStatus::SyncActive);
     
     // Sync is cancelled
     status = ProcessingStatus::SyncCancelled;
@@ -303,6 +260,7 @@ fn test_frontend_button_states() {
     // Test that frontend button states are correct
     
     #[derive(Debug, PartialEq)]
+    #[allow(dead_code)]
     enum ButtonState {
         ShowStart,
         ShowStop,

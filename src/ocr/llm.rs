@@ -1,13 +1,14 @@
 //! OCR through a vision LLM behind an OpenAI-compatible `/chat/completions`
 //! endpoint (Ollama, vLLM, LM Studio, OpenAI, OpenRouter, ...).
 //!
-//! Enabled with `LLM_OCR=true`. The enhanced OCR service tries the LLM first
-//! for PDFs and images and falls back to the Tesseract/ocrmypdf pipeline when
-//! the request fails or exceeds `LLM_OCR_TIMEOUT_SECONDS`.
+//! Configured by admins under Settings > Vision model (see
+//! `super::vision_settings`). The enhanced OCR service tries the LLM first for
+//! PDFs and images and falls back to the Tesseract/ocrmypdf pipeline when the
+//! request fails or exceeds the configured timeout.
 //!
 //! The OCR worker runs many documents at once (a frontend batch is one job per
-//! file), so the client caps in-flight requests at
-//! `LLM_OCR_MAX_CONCURRENT_REQUESTS` and only starts the timeout once a request
+//! file), so the client caps in-flight requests at the configured
+//! concurrent-request limit and only starts the timeout once a request
 //! holds a slot. Otherwise time spent queued inside a self-hosted server would
 //! count against the timeout and healthy batches would fall back to Tesseract.
 //! When the endpoint stops responding, a circuit breaker skips it for a while
@@ -31,7 +32,7 @@ const UNRESPONSIVE_THRESHOLD: u32 = 2;
 /// How long the endpoint is skipped once it is considered unresponsive.
 const UNRESPONSIVE_COOLDOWN: Duration = Duration::from_secs(60);
 
-/// Which uploads go to the LLM (`LLM_OCR_FILE_TYPES`). Everything else uses
+/// Which uploads go to the LLM. Everything else uses
 /// the Tesseract/ocrmypdf pipeline as if LLM OCR were off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LlmOcrFileTypes {
@@ -129,7 +130,10 @@ pub struct LlmOcrClient {
 
 impl LlmOcrClient {
     pub fn new(config: LlmOcrConfig) -> Result<Self> {
-        let http = reqwest::Client::builder()
+        // The URL is entered in the admin UI, so apply the outbound destination
+        // checks (no cloud metadata or link-local addresses) like other
+        // user-configured servers.
+        let http = crate::utils::outbound::client_builder()
             .timeout(Duration::from_secs(config.timeout_seconds))
             .connect_timeout(Duration::from_secs(config.timeout_seconds.min(30)))
             .build()
@@ -251,6 +255,41 @@ impl LlmOcrClient {
         let parsed: Value = serde_json::from_str(&text)
             .map_err(|e| anyhow!("LLM OCR endpoint returned invalid JSON: {}", e))?;
         parse_chat_completion_text(&parsed)
+    }
+}
+
+/// The LLM client the OCR worker currently uses, shared by every clone so a
+/// settings change applies to the next document without a restart. `None`
+/// means LLM OCR is off.
+#[derive(Clone, Default)]
+pub struct LlmOcrHandle {
+    client: Arc<std::sync::RwLock<Option<LlmOcrClient>>>,
+}
+
+impl LlmOcrHandle {
+    pub fn new(client: Option<LlmOcrClient>) -> Self {
+        Self { client: Arc::new(std::sync::RwLock::new(client)) }
+    }
+
+    /// The client to use for one document; holding it keeps that document on
+    /// one configuration even if the settings change meanwhile.
+    pub fn current(&self) -> Option<LlmOcrClient> {
+        self.client.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn replace(&self, client: Option<LlmOcrClient>) {
+        *self.client.write().unwrap_or_else(|e| e.into_inner()) = client;
+    }
+
+    /// Build a client from `config` and use it from now on; `None` turns LLM OCR off.
+    pub fn apply(&self, config: Option<LlmOcrConfig>) -> Result<()> {
+        let client = config.map(LlmOcrClient::new).transpose()?;
+        match &client {
+            Some(c) => info!("LLM OCR enabled (model '{}')", c.model()),
+            None => info!("LLM OCR disabled; using Tesseract/ocrmypdf"),
+        }
+        self.replace(client);
+        Ok(())
     }
 }
 

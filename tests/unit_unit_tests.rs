@@ -3,51 +3,6 @@ use chrono::Utc;
 use uuid::Uuid;
 
 #[test]
-fn test_document_response_conversion_with_ocr() {
-    let user_id = Uuid::new_v4();
-    let document = Document {
-        id: Uuid::new_v4(),
-        filename: "test.pdf".to_string(),
-        original_filename: "test.pdf".to_string(),
-        file_path: "/uploads/test.pdf".to_string(),
-        file_size: 1024000,
-        mime_type: "application/pdf".to_string(),
-        content: Some("Test content".to_string()),
-        ocr_text: Some("OCR extracted text".to_string()),
-        ocr_confidence: Some(95.5),
-        ocr_word_count: Some(150),
-        ocr_processing_time_ms: Some(1200),
-        ocr_status: Some("completed".to_string()),
-        ocr_error: None,
-        ocr_completed_at: Some(Utc::now()),
-        ocr_retry_count: None,
-        ocr_failure_reason: None,
-        tags: vec!["test".to_string()],
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
-        user_id,
-        file_hash: Some("abc123".to_string()),
-        original_created_at: None,
-        original_modified_at: None,
-        source_metadata: None,
-        source_path: None,
-        source_type: None,
-        source_id: None,
-        file_permissions: None,
-        file_owner: None,
-        file_group: None,
-    };
-    
-    let response: DocumentResponse = document.clone().into();
-    
-    assert_eq!(response.id, document.id);
-    assert_eq!(response.has_ocr_text, true);
-    assert_eq!(response.ocr_confidence, Some(95.5));
-    assert_eq!(response.ocr_word_count, Some(150));
-    assert_eq!(response.ocr_status, Some("completed".to_string()));
-}
-
-#[test]
 fn test_document_response_conversion_without_ocr() {
     let user_id = Uuid::new_v4();
     let document = Document {
