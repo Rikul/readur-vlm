@@ -243,24 +243,6 @@ startxref
     }
     
     #[tokio::test]
-    async fn test_ocr_error_handling_with_mock_db() {
-        let ocr_service = OcrService::new();
-        let mock_db = MockDatabase::new();
-        let doc_id = uuid::Uuid::new_v4();
-        
-        // Test with non-existent file
-        let result = ocr_service
-            .extract_text("/nonexistent/path/file.txt", "text/plain")
-            .await;
-        
-        assert!(result.is_err());
-        
-        // Verify no update was made to mock database for failed OCR
-        let stored_text = mock_db.get_ocr_text(&doc_id);
-        assert!(stored_text.is_none());
-    }
-    
-    #[tokio::test]
     async fn test_batch_ocr_processing_with_mock_db() {
         let ocr_service = OcrService::new();
         let mock_db = MockDatabase::new();

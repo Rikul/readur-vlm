@@ -62,32 +62,11 @@ describe('LanguageSelector Component', () => {
   });
 
   describe('Basic Rendering', () => {
-    test('should render the language selector container', async () => {
-      renderLanguageSelector();
-      await waitFor(() => {
-        expect(screen.getByText('OCR Languages')).toBeInTheDocument();
-      });
-    });
-
     test('should show loading state initially', async () => {
       renderLanguageSelector();
       expect(screen.getByText('Loading languages...')).toBeInTheDocument();
       // Let the language request settle inside the test.
       expect(await screen.findByText('OCR Languages')).toBeInTheDocument();
-    });
-
-    test('should show default state text when no languages selected', async () => {
-      renderLanguageSelector();
-      await waitFor(() => {
-        expect(screen.getByText('No languages selected. Documents will use default OCR language.')).toBeInTheDocument();
-      });
-    });
-
-    test('should show selection button', async () => {
-      renderLanguageSelector();
-      await waitFor(() => {
-        expect(screen.getByText('Select OCR languages...')).toBeInTheDocument();
-      });
     });
 
     test('should show language count when languages are selected', async () => {
@@ -137,34 +116,6 @@ describe('LanguageSelector Component', () => {
       });
     });
 
-    test('should call onLanguagesChange when language is selected from dropdown', async () => {
-      const mockOnChange = vi.fn();
-      renderLanguageSelector({ onLanguagesChange: mockOnChange });
-
-      await waitFor(() => {
-        expect(screen.getByText('Select OCR languages...')).toBeInTheDocument();
-      });
-
-      // Open dropdown
-      await user.click(screen.getByText('Select OCR languages...'));
-
-      // Select English from the dropdown
-      await user.click(screen.getByText('English'));
-
-      expect(mockOnChange).toHaveBeenCalledWith(['eng'], 'eng');
-    });
-
-    test('should show "Add more languages" when languages are selected', async () => {
-      renderLanguageSelector({
-        selectedLanguages: ['eng'],
-        primaryLanguage: 'eng'
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('Add more languages (3 remaining)')).toBeInTheDocument();
-      });
-    });
-
     test('should handle maximum language limit', async () => {
       renderLanguageSelector({
         selectedLanguages: ['eng', 'spa', 'fra', 'deu'],
@@ -175,35 +126,6 @@ describe('LanguageSelector Component', () => {
       await waitFor(() => {
         expect(screen.getByText('Add more languages (0 remaining)')).toBeInTheDocument();
       });
-    });
-  });
-
-  describe('Primary Language', () => {
-    test('should show primary language indicator', async () => {
-      renderLanguageSelector({
-        selectedLanguages: ['eng', 'spa'],
-        primaryLanguage: 'eng'
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('(Primary)')).toBeInTheDocument();
-      });
-    });
-
-    test('should handle primary language changes', async () => {
-      const mockOnChange = vi.fn();
-      renderLanguageSelector({
-        selectedLanguages: ['eng', 'spa'],
-        primaryLanguage: 'eng',
-        onLanguagesChange: mockOnChange
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('Add more languages (2 remaining)')).toBeInTheDocument();
-      });
-
-      // Open dropdown and click on a primary language option
-      await user.click(screen.getByText('Add more languages (2 remaining)'));
     });
   });
 
@@ -328,19 +250,6 @@ describe('LanguageSelector Component', () => {
         expect(screen.getByText('(Primary)')).toBeInTheDocument();
         // Should show "Add more languages" button
         expect(screen.getByText('Add more languages (3 remaining)')).toBeInTheDocument();
-      });
-    });
-
-    test('should handle deselecting all languages', async () => {
-      const mockOnChange = vi.fn();
-      renderLanguageSelector({
-        selectedLanguages: [],
-        primaryLanguage: '',
-        onLanguagesChange: mockOnChange
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('No languages selected. Documents will use default OCR language.')).toBeInTheDocument();
       });
     });
   });

@@ -265,12 +265,6 @@ impl XmlOfficeExtractor {
     // XML processing constants
     const XML_READ_BUFFER_SIZE: usize = 8192; // 8KB chunks for reading
     const MAX_WORKSHEETS_TO_CHECK: usize = 50; // Maximum worksheets to check in Excel files
-    const WORD_LENGTH_ESTIMATE: usize = 5; // Average characters per word for estimation
-    const MAX_WORD_COUNT_DISPLAY: usize = 10_000_000; // Maximum word count to prevent display issues
-    
-    // XML entity limits to prevent expansion attacks
-    const MAX_ENTITY_EXPANSIONS: usize = 1000; // Maximum number of entity expansions
-    const MAX_ENTITY_DEPTH: usize = 10; // Maximum depth of nested entity references
 
     /// Create a new XML Office extractor
     pub fn new(temp_dir: String) -> Self {
@@ -548,8 +542,6 @@ impl XmlOfficeExtractor {
         max_size: u64, 
         context: &ExtractionContext
     ) -> Result<String> {
-        use std::io::Read;
-        
         let mut buffer = Vec::new();
         let mut total_read = 0u64;
         let mut temp_buf = [0u8; Self::XML_READ_BUFFER_SIZE];

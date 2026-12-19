@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod ocr_retry_regression_tests {
-    use sqlx::{PgPool, Row};
+    use sqlx::PgPool;
     use readur::test_db::TestDatabase;
     use uuid::Uuid;
     use readur::routes::documents_ocr_retry::DocumentInfo;

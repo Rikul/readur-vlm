@@ -64,16 +64,4 @@ mod tests {
             );
         }
     }
-    
-    #[test]
-    fn test_queue_module_compiles() {
-        // Test that the queue module compiles (tests the Row import fix)
-        let _router = crate::routes::queue::router();
-    }
-    
-    #[test]
-    fn test_ignored_files_module_compiles() {
-        // Test that the ignored_files module compiles (tests the SQL type fix)
-        let _router = crate::routes::ignored_files::ignored_files_routes();
-    }
 }

@@ -300,25 +300,6 @@ mod pdf_image_detection_tests {
     }
 
     #[tokio::test]
-    async fn test_is_pdftoppm_available() {
-        let temp_dir = create_temp_dir();
-        let temp_path = temp_dir.path().to_str().unwrap();
-        let service = create_ocr_service(temp_path).await;
-
-        let available = service.is_pdftoppm_available().await;
-
-        // Just log the result - this is environment-dependent
-        println!("pdftoppm available: {}", available);
-
-        // If pdftoppm is available, we should be able to use image-based OCR
-        if available {
-            println!("Image-based OCR (pdftoppm + Tesseract) is available");
-        } else {
-            println!("Image-based OCR not available - will fall back to ocrmypdf");
-        }
-    }
-
-    #[tokio::test]
     async fn test_get_pdf_page_count() {
         // Use the real TEST2.pdf if available
         let test_pdf_path = "/tmp/TEST2.pdf";

@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use thiserror::Error;
 use uuid::Uuid;
 
-use super::{AppError, ErrorCategory, ErrorSeverity, impl_into_response};
+use super::{AppError, ErrorCategory, ErrorSeverity};
 
 /// Errors related to settings management operations
 #[derive(Error, Debug)]

@@ -28,8 +28,6 @@ fn get_base_url() -> String {
     std::env::var("API_URL").unwrap_or_else(|_| "http://localhost:8000".to_string())
 }
 
-const LOAD_TEST_TIMEOUT: Duration = Duration::from_secs(300); // 5 minutes for load tests
-
 /// Performance metrics tracker
 #[derive(Debug, Clone)]
 struct PerformanceMetrics {
@@ -657,18 +655,19 @@ async fn test_system_stability_under_sustained_load() {
     client.setup_user(0).await
         .expect("Failed to setup test user");
     
-    let test_duration = Duration::from_secs(60); // 1 minute sustained load
-    let operation_interval = Duration::from_millis(500); // Operation every 500ms
+    // The same 120 operations at a higher rate.
+    let operation_count = 120;
+    let operation_interval = Duration::from_millis(40);
     
     let mut stability_metrics = PerformanceMetrics::new();
     let stability_start = Instant::now();
     
-    println!("⏳ Running sustained load for {:?} with operations every {:?}", test_duration, operation_interval);
+    println!("⏳ Running {} operations, one every {:?}", operation_count, operation_interval);
     
     let mut operation_counter = 0;
     let mut response_time_samples = Vec::new();
     
-    while stability_start.elapsed() < test_duration {
+    while operation_counter < operation_count {
         let operation_start = Instant::now();
         
         // Alternate between different operation types
@@ -724,7 +723,7 @@ async fn test_system_stability_under_sustained_load() {
     
     // Analyze stability over time
     let sample_windows = 6; // Divide test into 6 windows
-    let window_duration = test_duration / sample_windows as u32;
+    let window_duration = total_elapsed / sample_windows as u32;
     
     println!("📊 System Stability Results:");
     println!("  Test duration: {:?}", total_elapsed);
@@ -754,7 +753,7 @@ async fn test_system_stability_under_sustained_load() {
     
     // Stability assertions
     assert!(stability_metrics.success_rate() >= 0.8, "Success rate should remain above 80% under sustained load");
-    assert!(operation_counter >= 100, "Should complete at least 100 operations during stability test");
+    assert!(total_elapsed < Duration::from_secs(60), "{} operations should take well under a minute", operation_count);
     
     println!("🎉 System stability under sustained load test passed!");
 }

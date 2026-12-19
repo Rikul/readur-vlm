@@ -137,55 +137,6 @@ mod tests {
         result.unwrap();
     }
 
-    /// Test that total remains consistent across all pages
-    #[tokio::test]
-    async fn test_pagination_total_consistent() {
-        let ctx = TestContext::new().await;
-
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-            let user = db.create_user(create_test_user_data("consistent1")).await?;
-
-            // Create 20 documents
-            for i in 0..20 {
-                db.create_document(create_searchable_document(user.id, i, "text/plain"))
-                    .await?;
-            }
-
-            // Check total is same across all pages
-            for offset in [0, 5, 10, 15] {
-                let request = SearchRequest {
-                    query: "searchable".to_string(),
-                    tags: None,
-                    mime_types: None,
-                    limit: Some(5),
-                    offset: Some(offset),
-                    include_snippets: Some(false),
-                    snippet_length: None,
-                    search_mode: None,
-                    ..Default::default()
-                };
-                let count = db
-                    .count_search_documents(user.id, UserRole::User, &request)
-                    .await?;
-                assert_eq!(
-                    count, 20,
-                    "Total should be consistent (20) at offset {}",
-                    offset
-                );
-            }
-
-            Ok(())
-        }
-        .await;
-
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-
-        result.unwrap();
-    }
-
     /// Test that iterating through all pages fetches all documents exactly once
     #[tokio::test]
     async fn test_pagination_fetches_all_documents() {

@@ -93,7 +93,7 @@ async fn test_get_available_languages_success() {
 
 #[tokio::test]
 async fn test_get_available_languages_unauthorized() {
-    let ctx = setup_simple_test_context().await;
+    let _ctx = setup_simple_test_context().await;
 
     // Test against the running server since the test environment has issues
     let client = reqwest::Client::new();

@@ -632,13 +632,11 @@ async fn collect_storage_metrics(state: &Arc<AppState>) -> Result<StorageMetrics
     // Get storage metrics
     #[derive(sqlx::FromRow)]
     struct StorageStats {
-        total_docs: Option<i64>,
-        total_size: Option<i64>,
         avg_size: Option<f64>,
     }
     
     let storage_stats = sqlx::query_as::<_, StorageStats>(
-        "SELECT COUNT(*) as total_docs, CAST(COALESCE(SUM(file_size), 0) AS BIGINT) as total_size, CAST(COALESCE(AVG(file_size), 0) AS DOUBLE PRECISION) as avg_size FROM documents"
+        "SELECT CAST(COALESCE(AVG(file_size), 0) AS DOUBLE PRECISION) as avg_size FROM documents"
     )
     .fetch_one(&state.db.pool)
     .await
@@ -647,7 +645,6 @@ async fn collect_storage_metrics(state: &Arc<AppState>) -> Result<StorageMetrics
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     
-    let total_size = storage_stats.total_size.unwrap_or(0) as f64;
     let avg_size = storage_stats.avg_size.unwrap_or(0.0);
     
     // Calculate usage percentage (simplified - would need actual disk space info)

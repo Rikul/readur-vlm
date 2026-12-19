@@ -4,9 +4,6 @@
  * Simple tests for sync functionality that don't require database connection
  */
 
-use serde_json::json;
-use uuid::Uuid;
-use chrono::Utc;
 
 use readur::models::{SourceType, SourceStatus, WebDAVSourceConfig, LocalFolderSourceConfig, S3SourceConfig};
 
@@ -118,7 +115,7 @@ fn test_auto_sync_validation() {
 #[test]
 fn test_file_extension_validation() {
     let valid_extensions = vec![".pdf", ".txt", ".jpg", ".png", ".docx", ".xlsx"];
-    let invalid_extensions = vec!["pdf", "txt", "", "no-dot", ".", ".."];
+    let _invalid_extensions = vec!["pdf", "txt", "", "no-dot", ".", ".."];
     
     for ext in valid_extensions {
         assert!(ext.starts_with('.'), "Extension should start with dot: {}", ext);
@@ -146,7 +143,7 @@ fn test_file_extension_validation() {
 #[test]
 fn test_watch_folder_validation() {
     let valid_folders = vec!["/", "/home", "/home/user", "/Documents", "/var/log"];
-    let questionable_folders = vec!["", "relative/path", "../parent"];
+    let _questionable_folders = vec!["", "relative/path", "../parent"];
     
     for folder in valid_folders {
         let config = LocalFolderSourceConfig {
@@ -199,7 +196,7 @@ fn test_s3_bucket_name_validation() {
         "a", // minimum length
     ];
     
-    let invalid_bucket_names = vec![
+    let _invalid_bucket_names = vec![
         "", // empty
         "Bucket", // uppercase
         "bucket_with_underscores", // underscores

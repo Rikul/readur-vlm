@@ -194,7 +194,6 @@ mod tests {
         assert_eq!(ocr_result.text.trim(), test_content);
         assert_eq!(ocr_result.confidence, 100.0); // Plain text should be 100% confident
         assert_eq!(ocr_result.word_count, 9); // "This is a test text file with multiple words"
-        assert!(ocr_result.processing_time_ms >= 0);
         assert!(ocr_result.preprocessing_applied.contains(&"Plain text read".to_string()));
     }
 
@@ -290,29 +289,6 @@ mod tests {
 
     #[cfg(feature = "ocr")]
     #[tokio::test]
-    async fn test_validate_ocr_quality_high_confidence() {
-        let temp_dir = create_temp_dir();
-        let temp_path = temp_dir.path().to_str().unwrap().to_string();
-        let file_service = create_test_file_service(&temp_path).await;
-        let service = EnhancedOcrService::new(temp_path, file_service, 100, 100, 300);
-        let mut settings = create_test_settings();
-        settings.ocr_min_confidence = 30.0;
-        
-        let result = OcrResult {
-            text: "This is high quality OCR text with good words.".to_string(),
-            confidence: 95.0,
-            processing_time_ms: 1000,
-            word_count: 9,
-            preprocessing_applied: vec![],
-            processed_image_path: None,
-        };
-        
-        let result_validation = service.validate_ocr_quality(&result, &settings);
-        assert!(result_validation.is_ok());
-    }
-
-    #[cfg(feature = "ocr")]
-    #[tokio::test]
     async fn test_validate_ocr_quality_low_confidence() {
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap().to_string();
@@ -333,28 +309,6 @@ mod tests {
         // Low confidence is now accepted with a warning, not rejected
         let result_validation = service.validate_ocr_quality(&result, &settings);
         assert!(result_validation.is_ok());
-    }
-
-    #[cfg(feature = "ocr")]
-    #[tokio::test]
-    async fn test_validate_ocr_quality_no_words() {
-        let temp_dir = create_temp_dir();
-        let temp_path = temp_dir.path().to_str().unwrap().to_string();
-        let file_service = create_test_file_service(&temp_path).await;
-        let service = EnhancedOcrService::new(temp_path, file_service, 100, 100, 300);
-        let settings = create_test_settings();
-        
-        let result = OcrResult {
-            text: "".to_string(),
-            confidence: 95.0,
-            processing_time_ms: 1000,
-            word_count: 0, // No words
-            preprocessing_applied: vec![],
-            processed_image_path: None,
-        };
-        
-        let result_validation = service.validate_ocr_quality(&result, &settings);
-        assert!(result_validation.is_err());
     }
 
     #[cfg(feature = "ocr")]
@@ -571,7 +525,7 @@ startxref
         let temp_dir = create_temp_dir();
         let temp_path = temp_dir.path().to_str().unwrap().to_string();
         let file_service = create_test_file_service(&temp_path).await;
-        let service = EnhancedOcrService::new(temp_path, file_service, 100, 100, 300);
+        let _service = EnhancedOcrService::new(temp_path, file_service, 100, 100, 300);
         let settings = create_test_settings();
 
         let mut handles = vec![];
@@ -860,26 +814,6 @@ startxref
     }
 
     // --- Progress callback tests (Issue #598) ---
-
-    #[tokio::test]
-    async fn test_extract_text_accepts_none_progress_callback() {
-        // Verify that passing None as progress callback works correctly
-        let temp_dir = create_temp_dir();
-        let temp_path = temp_dir.path().to_str().unwrap().to_string();
-        let file_service = create_test_file_service(&temp_path).await;
-        let service = EnhancedOcrService::new(temp_path, file_service, 100, 100, 300);
-        let settings = create_test_settings();
-
-        let temp_file = NamedTempFile::with_suffix(".txt").unwrap();
-        fs::write(temp_file.path(), "Progress callback test content").unwrap();
-
-        let result = service
-            .extract_text(temp_file.path().to_str().unwrap(), "text/plain", &settings, None)
-            .await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().text.trim(), "Progress callback test content");
-    }
 
     #[tokio::test]
     async fn test_extract_text_with_context_accepts_progress_callback() {

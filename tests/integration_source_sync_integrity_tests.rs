@@ -4,7 +4,6 @@
 //! of leaving it pending forever. If the row cannot be removed, the stored
 //! file is kept so the surviving document stays openable.
 
-use anyhow::anyhow;
 use readur::models::{CreateSource, FileIngestionInfo, SourceType};
 use readur::scheduling::source_sync::{SourceSyncService, SyncOutcome};
 use readur::test_utils::TestContext;

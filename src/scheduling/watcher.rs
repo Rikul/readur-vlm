@@ -69,9 +69,6 @@ pub async fn start_folder_watcher(config: Config, db: Database, file_service: st
     info!("Using watch strategy: {:?}", watch_strategy);
     
     match watch_strategy {
-        WatchStrategy::NotifyBased => {
-            start_notify_watcher(config, db, file_service, queue_service, user_watch_manager).await
-        }
         WatchStrategy::PollingBased => {
             start_polling_watcher(config, db, file_service, queue_service, user_watch_manager).await
         }
@@ -101,7 +98,6 @@ pub async fn start_folder_watcher(config: Config, db: Database, file_service: st
 
 #[derive(Debug, Clone)]
 enum WatchStrategy {
-    NotifyBased,    // For local filesystems
     PollingBased,   // For network filesystems (NFS, SMB, S3, etc.)
     Hybrid,         // Try notify first, fall back to polling
 }
@@ -385,7 +381,6 @@ async fn process_file(
     }
     
     // CRITICAL: Skip files that are in the upload directory - these are managed by WebDAV/manual uploads
-    let path_str = path.to_string_lossy();
     let upload_path_normalized = std::path::Path::new(&config.upload_path)
         .canonicalize()
         .unwrap_or_else(|_| std::path::PathBuf::from(&config.upload_path));
@@ -609,15 +604,6 @@ async fn extract_file_info_from_path(path: &Path) -> Result<FileIngestionInfo> {
     })
 }
 
-fn is_ocr_able_file(mime_type: &str) -> bool {
-    // Check mime types that are suitable for OCR processing (images and PDFs)
-    matches!(mime_type,
-        "application/pdf" | 
-        "image/png" | "image/jpeg" | "image/jpg" | 
-        "image/tiff" | "image/bmp" | "image/gif"
-    )
-}
-
 fn is_text_extractable_file(mime_type: &str) -> bool {
     // Check mime types that support text extraction (OCR + Office documents + plain text)
     matches!(mime_type,
@@ -682,26 +668,6 @@ fn is_valid_pdf(data: &[u8]) -> bool {
     }
     
     false
-}
-
-/// Remove leading null bytes and return clean PDF data
-/// Returns the original data if no PDF header is found
-fn clean_pdf_data(data: &[u8]) -> &[u8] {
-    if data.len() < 5 {
-        return data;
-    }
-    
-    // Find the first occurrence of "%PDF-" in the first 1KB
-    let search_limit = data.len().min(1024);
-    
-    for i in 0..=search_limit.saturating_sub(5) {
-        if &data[i..i+5] == b"%PDF-" {
-            return &data[i..];
-        }
-    }
-    
-    // If no PDF header found, return original data
-    data
 }
 
 #[cfg(test)]

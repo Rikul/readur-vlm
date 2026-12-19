@@ -3,7 +3,6 @@ mod tests {
     use anyhow::Result;
     use readur::db::ocr_retry::*;
     use readur::test_utils::{TestContext, TestAuthHelper};
-    use sqlx::Row;
     use uuid::Uuid;
 
     #[tokio::test]

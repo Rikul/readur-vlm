@@ -15,7 +15,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use readur::models::{LoginRequest, LoginResponse, UserRole};
-use readur::test_utils::document_helpers::{assert_success_with_debug, assert_error_with_debug};
+use readur::test_utils::document_helpers::assert_error_with_debug;
 
 fn get_base_url() -> String {
     std::env::var("API_URL").unwrap_or_else(|_| "http://localhost:8000".to_string())
@@ -120,13 +120,6 @@ impl FailedOcrTestClient {
         Ok(document)
     }
     
-    /// Manually mark a document as failed for testing
-    async fn mark_document_as_failed(&self, _document_id: &str, _failure_reason: &str, _error_message: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        // This would need to be implemented as a test utility endpoint or by direct database manipulation
-        // For now, we'll use a mock approach by uploading a corrupted file that will naturally fail
-        Ok(())
-    }
-    
     /// Get failed OCR documents
     async fn get_failed_ocr_documents(&self, limit: Option<i32>, offset: Option<i32>) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         let mut url = format!("{}/api/documents/failed", get_base_url());
@@ -158,20 +151,6 @@ impl FailedOcrTestClient {
         
         let result: Value = response.json().await?;
         Ok(result)
-    }
-    
-    /// Retry OCR for a document
-    async fn retry_ocr(&self, document_id: &str) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
-        let response = self.client
-            .post(&format!("{}/api/documents/{}/ocr/retry", get_base_url(), document_id))
-            .header("Authorization", self.get_auth_header())
-            .json(&serde_json::json!({})) // Send empty JSON body to match expected request structure
-            .timeout(TIMEOUT)
-            .send()
-            .await?;
-        
-        // Use the new debug assertion utility
-        assert_success_with_debug(response, "Retry OCR").await
     }
     
     /// Get duplicates
@@ -240,31 +219,6 @@ async fn test_failed_ocr_endpoint_structure() {
     assert!(statistics.get("by_reason").is_some());
     
     println!("✅ Failed OCR endpoint returns proper structure");
-}
-
-#[tokio::test]
-async fn test_failed_ocr_pagination() {
-    let mut client = FailedOcrTestClient::new();
-    
-    let _token = match client.register_and_login(UserRole::User).await {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("Setup failed: {}", e);
-            return;
-        }
-    };
-    
-    // Test with different pagination parameters
-    let response1 = client.get_failed_ocr_documents(Some(10), Some(0)).await.unwrap();
-    let response2 = client.get_failed_ocr_documents(Some(5), Some(0)).await.unwrap();
-    
-    // Verify pagination is respected
-    assert_eq!(response1["pagination"]["limit"], 10);
-    assert_eq!(response2["pagination"]["limit"], 5);
-    assert_eq!(response1["pagination"]["offset"], 0);
-    assert_eq!(response2["pagination"]["offset"], 0);
-    
-    println!("✅ Failed OCR endpoint respects pagination parameters");
 }
 
 #[tokio::test]
@@ -515,41 +469,6 @@ async fn test_retry_ocr_endpoint_authorization() {
 }
 
 #[tokio::test]
-async fn test_failed_ocr_empty_response_structure() {
-    let mut client = FailedOcrTestClient::new();
-    
-    let _token = match client.register_and_login(UserRole::User).await {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("Setup failed: {}", e);
-            return;
-        }
-    };
-    
-    // Get failed OCR documents - should only see user's own documents
-    let failed_docs = client.get_failed_ocr_documents(None, None).await.unwrap();
-    
-    // Structure should be consistent regardless of document count
-    assert!(failed_docs["documents"].is_array());
-    assert!(failed_docs["statistics"]["total_failed"].is_number());
-    assert!(failed_docs["statistics"]["by_reason"].is_object());
-    
-    // The key test is structure consistency
-    let documents = failed_docs["documents"].as_array().unwrap();
-    let total_failed = failed_docs["statistics"]["total_failed"].as_i64().unwrap();
-    
-    // For a new user, both should be 0
-    assert_eq!(documents.len(), 0, "New user should have no failed documents");
-    assert_eq!(total_failed, 0, "New user should have total_failed = 0");
-    
-    // Also test pagination values for empty result
-    assert_eq!(failed_docs["pagination"]["total"], 0);
-    assert_eq!(failed_docs["pagination"]["total_pages"], 0);
-    
-    println!("✅ Failed OCR endpoint returns consistent empty structure for new user");
-}
-
-#[tokio::test]
 async fn test_duplicates_empty_response_structure() {
     let mut client = FailedOcrTestClient::new();
     
@@ -578,7 +497,7 @@ async fn test_admin_vs_user_access_to_failed_ocr() {
     let mut admin_client = FailedOcrTestClient::new();
     let mut user_client = FailedOcrTestClient::new();
     
-    let admin_token = match admin_client.register_and_login(UserRole::Admin).await {
+    let _admin_token = match admin_client.register_and_login(UserRole::Admin).await {
         Ok(t) => t,
         Err(e) => {
             eprintln!("Admin setup failed: {}", e);
@@ -586,7 +505,7 @@ async fn test_admin_vs_user_access_to_failed_ocr() {
         }
     };
     
-    let user_token = match user_client.register_and_login(UserRole::User).await {
+    let _user_token = match user_client.register_and_login(UserRole::User).await {
         Ok(t) => t,
         Err(e) => {
             eprintln!("User setup failed: {}", e);

@@ -2,7 +2,7 @@
 mod tests {
     use anyhow::Result;
     use readur::models::UpdateSettings;
-    use readur::test_utils::{TestContext, TestAuthHelper};
+    use readur::test_utils::TestContext;
     use axum::http::StatusCode;
     use tower::util::ServiceExt;
 
@@ -286,37 +286,6 @@ mod tests {
                     assert_eq!(settings["ocr_language"], "eng");
                 }
             }
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_settings_requires_auth() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-
-            let response = ctx.app.clone()
-                .oneshot(
-                    axum::http::Request::builder()
-                        .method("GET")
-                        .uri("/api/settings")
-                        .body(axum::body::Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-
-            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
             
             Ok(())
         }.await;

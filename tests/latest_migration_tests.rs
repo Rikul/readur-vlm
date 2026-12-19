@@ -1,7 +1,6 @@
 use readur::test_utils::TestContext;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
-use std::process::Command;
 use std::path::Path;
 use sha2::{Sha256, Digest};
 
@@ -186,6 +185,7 @@ mod latest_migration_tests {
 
     // Helper functions
     
+    #[allow(dead_code)]
     struct TestData {
         users: Vec<TestUser>,
         documents: Vec<TestDocument>,
@@ -193,12 +193,14 @@ mod latest_migration_tests {
         metadata: DatabaseMetadata,
     }
     
+    #[allow(dead_code)]
     struct TestUser {
         id: Uuid,
         username: String,
         email: String,
     }
     
+    #[allow(dead_code)]
     struct TestDocument {
         id: Uuid,
         user_id: Uuid,
@@ -206,6 +208,7 @@ mod latest_migration_tests {
         status: String,
     }
     
+    #[allow(dead_code)]
     struct TestFailedDocument {
         id: Uuid,
         user_id: Uuid,
@@ -213,12 +216,14 @@ mod latest_migration_tests {
         reason: String,
     }
     
+    #[allow(dead_code)]
     struct DatabaseMetadata {
         table_count: usize,
         total_records: usize,
         schema_version: String,
     }
     
+    #[allow(dead_code)]
     struct SchemaSnapshot {
         tables: Vec<String>,
         columns: std::collections::HashMap<String, Vec<String>>,
@@ -497,8 +502,8 @@ mod latest_migration_tests {
     
     async fn create_edge_case_data(pool: &PgPool) -> TestData {
         let mut users = Vec::new();
-        let mut documents = Vec::new();
-        let mut failed_documents = Vec::new();
+        let documents = Vec::new();
+        let failed_documents = Vec::new();
         
         // Create edge case users with unique timestamps
         let timestamp = std::time::SystemTime::now()

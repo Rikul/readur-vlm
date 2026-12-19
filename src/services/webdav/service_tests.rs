@@ -18,7 +18,7 @@ fn test_user_agent_format() {
         server_type: Some("generic".to_string()),
     };
     
-    let service = WebDAVService::new(config).expect("Failed to create WebDAV service");
+    let _service = WebDAVService::new(config).expect("Failed to create WebDAV service");
     
     // Test that we can build the User-Agent string properly
     let user_agent = build_user_agent();

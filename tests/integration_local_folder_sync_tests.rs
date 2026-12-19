@@ -13,14 +13,8 @@
 use std::path::{Path, PathBuf};
 use std::fs;
 use tempfile::TempDir;
-use uuid::Uuid;
-use chrono::Utc;
-use serde_json::json;
 
-use readur::{
-    models::{LocalFolderSourceConfig, SourceType},
-    services::local_folder_service::LocalFolderService,
-};
+use readur::models::LocalFolderSourceConfig;
 
 /// Create a test local folder configuration
 fn create_test_local_config() -> LocalFolderSourceConfig {
@@ -102,7 +96,7 @@ fn test_path_normalization() {
         ("documents//subfolder", "documents/subfolder"),
     ];
     
-    for (input, expected) in test_cases {
+    for (input, _expected) in test_cases {
         let normalized = normalize_path(input);
         // On different platforms, the exact normalization might vary
         // but we can test basic properties

@@ -229,8 +229,8 @@ async fn test_bulk_retry_no_database_constraint_errors() {
     println!("🧪 Testing regression: No database constraint errors during retry");
 
     // Create only failed documents to ensure we test the constraint logic
-    let failed_doc1 = helper.create_test_document("constraint_test_1.pdf", "failed").await.expect("Failed to create test document");
-    let failed_doc2 = helper.create_test_document("constraint_test_2.pdf", "failed").await.expect("Failed to create test document");
+    let _failed_doc1 = helper.create_test_document("constraint_test_1.pdf", "failed").await.expect("Failed to create test document");
+    let _failed_doc2 = helper.create_test_document("constraint_test_2.pdf", "failed").await.expect("Failed to create test document");
 
     println!("📄 Created {} failed documents for constraint testing", 2);
 

@@ -816,10 +816,6 @@ impl OcrQueueService {
         info!("Ensured processed images directory exists: {:?}", processed_images_dir);
         
         // Generate a unique filename for the processed image
-        let file_stem = Path::new(processed_image_path)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("processed");
         let extension = Path::new(processed_image_path)
             .extension()
             .and_then(|s| s.to_str())

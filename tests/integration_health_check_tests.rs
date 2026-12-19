@@ -56,7 +56,6 @@ async fn test_health_endpoint_different_ports() {
 
 #[cfg(test)]
 mod docker_health_tests {
-    use super::*;
     use std::process::Command;
 
     #[test]

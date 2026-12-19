@@ -131,7 +131,6 @@ async fn perform_sync_internal(
     let mut total_directories_scanned = 0;
     let mut total_directories_skipped = 0;
     let mut sync_errors = Vec::new();
-    let mut sync_warnings: Vec<String> = Vec::new();
     let folder_start_time = Instant::now();
     
     // Create progress tracker for this sync session
@@ -366,6 +365,8 @@ async fn perform_sync_internal(
 }
 
 // Helper function to process a single file asynchronously
+// `path` is the key stored in webdav_files; moving to `relative_path` would change it.
+#[allow(deprecated)]
 async fn process_single_file(
     state: Arc<AppState>,
     user_id: uuid::Uuid,

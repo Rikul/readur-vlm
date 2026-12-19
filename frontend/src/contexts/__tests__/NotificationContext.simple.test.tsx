@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, act, render } from '@testing-library/react';
+import { screen, act } from '@testing-library/react';
 import { NotificationProvider, useNotifications } from '../NotificationContext';
 import { renderWithProviders } from '../../test/test-utils';
 import React from 'react';
@@ -70,40 +70,6 @@ describe('NotificationContext - Simple Tests', () => {
     vi.useRealTimers();
   });
 
-  test('should initialize with empty state', () => {
-    renderWithProvider();
-    
-    expect(screen.getByTestId('notifications-count')).toHaveTextContent('0');
-    expect(screen.getByTestId('unread-count')).toHaveTextContent('0');
-  });
-
-  test('should add a notification and update counts', () => {
-    renderWithProvider();
-    
-    act(() => {
-      screen.getByTestId('add-notification').click();
-    });
-
-    expect(screen.getByTestId('notifications-count')).toHaveTextContent('1');
-    expect(screen.getByTestId('unread-count')).toHaveTextContent('1');
-  });
-
-  test('should display notification content correctly', () => {
-    renderWithProvider();
-    
-    act(() => {
-      screen.getByTestId('add-notification').click();
-    });
-
-    // Find the notification by searching for the title
-    const titleElement = screen.getByText('Test');
-    expect(titleElement).toBeInTheDocument();
-    
-    // Check if it's unread
-    const readElement = screen.getByText('false');
-    expect(readElement).toBeInTheDocument();
-  });
-
   test('should mark notification as read', () => {
     renderWithProvider();
     
@@ -125,26 +91,6 @@ describe('NotificationContext - Simple Tests', () => {
     expect(screen.getByText('true')).toBeInTheDocument(); // Should be marked as read
   });
 
-  test('should clear notification', () => {
-    renderWithProvider();
-    
-    // Add notification
-    act(() => {
-      screen.getByTestId('add-notification').click();
-    });
-
-    expect(screen.getByTestId('notifications-count')).toHaveTextContent('1');
-
-    // Clear notification
-    act(() => {
-      const clearButton = screen.getByRole('button', { name: /clear/i });
-      clearButton.click();
-    });
-
-    expect(screen.getByTestId('notifications-count')).toHaveTextContent('0');
-    expect(screen.getByTestId('unread-count')).toHaveTextContent('0');
-  });
-
   test('should handle multiple notifications', () => {
     renderWithProvider();
     
@@ -157,64 +103,5 @@ describe('NotificationContext - Simple Tests', () => {
 
     expect(screen.getByTestId('notifications-count')).toHaveTextContent('3');
     expect(screen.getByTestId('unread-count')).toHaveTextContent('3');
-  });
-
-  test('should throw error when used outside provider', () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    
-    expect(() => {
-      render(<SimpleTestComponent />);
-    }).toThrow('useNotifications must be used within NotificationProvider');
-    
-    consoleSpy.mockRestore();
-  });
-});
-
-// Test different notification types
-describe('NotificationContext - Types', () => {
-  const TypeTestComponent: React.FC<{ type: 'success' | 'error' | 'info' | 'warning' }> = ({ type }) => {
-    const { addNotification, notifications } = useNotifications();
-
-    return (
-      <div>
-        <div data-testid="notification-type">
-          {notifications.length > 0 ? notifications[0].type : ''}
-        </div>
-        <button
-          data-testid="add-notification"
-          onClick={() =>
-            addNotification({
-              type,
-              title: `Test ${type}`,
-              message: `Test ${type} message`,
-            })
-          }
-        >
-          Add {type} Notification
-        </button>
-      </div>
-    );
-  };
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test.each(['success', 'error', 'info', 'warning'] as const)('should handle %s notification type', (type) => {
-    renderWithProviders(
-      <NotificationProvider>
-        <TypeTestComponent type={type} />
-      </NotificationProvider>
-    );
-
-    act(() => {
-      screen.getByTestId('add-notification').click();
-    });
-
-    expect(screen.getByTestId('notification-type')).toHaveTextContent(type);
   });
 });

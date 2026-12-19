@@ -5,8 +5,7 @@
  * and provides a unified interface for the entire test suite.
  */
 
-use std::process::{Command, Stdio};
-use std::io::{self, Write};
+use std::process::Command;
 use std::env;
 
 #[derive(Debug, Clone)]
@@ -21,7 +20,6 @@ enum TestType {
 struct TestResult {
     test_type: String,
     success: bool,
-    output: String,
     duration: std::time::Duration,
 }
 
@@ -92,7 +90,6 @@ fn run_unit_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     
     let duration = start.elapsed();
     let success = output.status.success();
-    let output_str = String::from_utf8_lossy(&output.stdout).to_string();
     
     if success {
         println!("✅ Unit tests passed ({:.2}s)", duration.as_secs_f64());
@@ -104,7 +101,6 @@ fn run_unit_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     Ok(TestResult {
         test_type: "Unit Tests".to_string(),
         success,
-        output: output_str,
         duration,
     })
 }
@@ -121,7 +117,6 @@ fn run_integration_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     
     let duration = start.elapsed();
     let success = output.status.success();
-    let output_str = String::from_utf8_lossy(&output.stdout).to_string();
     
     if success {
         println!("✅ Integration tests passed ({:.2}s)", duration.as_secs_f64());
@@ -133,7 +128,6 @@ fn run_integration_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     Ok(TestResult {
         test_type: "Integration Tests".to_string(),
         success,
-        output: output_str,
         duration,
     })
 }
@@ -151,7 +145,6 @@ fn run_frontend_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     
     let duration = start.elapsed();
     let success = output.status.success();
-    let output_str = String::from_utf8_lossy(&output.stdout).to_string();
     
     if success {
         println!("✅ Frontend tests passed ({:.2}s)", duration.as_secs_f64());
@@ -163,7 +156,6 @@ fn run_frontend_tests() -> Result<TestResult, Box<dyn std::error::Error>> {
     Ok(TestResult {
         test_type: "Frontend Tests".to_string(),
         success,
-        output: output_str,
         duration,
     })
 }

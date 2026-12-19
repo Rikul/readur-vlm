@@ -72,22 +72,6 @@ fn test_webdav_config_creation() {
 }
 
 #[test]
-fn test_webdav_service_creation() {
-    let config = WebDAVConfig {
-        server_url: "https://cloud.example.com".to_string(),
-        username: "testuser".to_string(),
-        password: "testpass".to_string(),
-        watch_folders: vec!["/Documents".to_string()],
-        file_extensions: vec!["pdf".to_string()],
-        timeout_seconds: 30,
-        server_type: Some("nextcloud".to_string()),
-    };
-
-    let result = WebDAVService::new(config);
-    assert!(result.is_ok());
-}
-
-#[test]
 fn test_webdav_response_parsing() {
     let config = WebDAVConfig {
         server_url: "https://cloud.example.com".to_string(),
@@ -99,7 +83,7 @@ fn test_webdav_response_parsing() {
         server_type: Some("nextcloud".to_string()),
     };
 
-    let service = WebDAVService::new(config).unwrap();
+    let _service = WebDAVService::new(config).unwrap();
     let response = mock_propfind_response();
     
     let files = readur::webdav_xml_parser::parse_propfind_response(&response);

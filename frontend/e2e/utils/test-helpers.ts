@@ -89,9 +89,28 @@ export class TestHelpers {
       if (['completed', 'success', 'failed', 'error'].includes(doc.ocr_status)) {
         return doc;
       }
-      await this.page.waitForTimeout(1000);
+      await this.page.waitForTimeout(250);
     }
     throw new Error(`OCR did not complete within ${timeoutMs}ms for document ${documentId}`);
+  }
+
+  /**
+   * Poll until the server has given up retrying these failed documents, so that it accepts a
+   * manual retry. `retry_count` counts only finished queue jobs, so it is 0 until then.
+   */
+  async waitForAutoRetriesToEnd(documentIds: string[], timeout: number): Promise<void> {
+    const headers = await this.authHeaders();
+    await expect
+      .poll(
+        async () => {
+          const response = await this.page.request.get('/api/documents/failed/ocr', { headers });
+          if (!response.ok()) return -1;
+          const { documents } = (await response.json()) as { documents: { id: string; retry_count: number }[] };
+          return documents.filter((d) => documentIds.includes(d.id) && d.retry_count > 0).length;
+        },
+        { timeout, intervals: [500] },
+      )
+      .toBe(documentIds.length);
   }
 
   async deleteDocumentViaAPI(documentId: string): Promise<void> {

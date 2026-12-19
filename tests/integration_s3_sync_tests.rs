@@ -12,13 +12,9 @@
  */
 
 use std::collections::HashMap;
-use uuid::Uuid;
 use chrono::Utc;
-use serde_json::json;
 
-use readur::{
-    models::{S3SourceConfig, SourceType},
-};
+use readur::models::S3SourceConfig;
 
 /// Create a test S3 configuration for AWS
 fn create_test_aws_s3_config() -> S3SourceConfig {
@@ -235,6 +231,7 @@ fn test_s3_metadata_structure() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct S3ObjectMetadata {
     key: String,
     size: u64,

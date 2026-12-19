@@ -172,7 +172,7 @@ fn test_webdav_url_construction_comprehensive() {
         server_type: Some("nextcloud".to_string()),
     };
 
-    let service = WebDAVService::new(nextcloud_config).unwrap();
+    let _service = WebDAVService::new(nextcloud_config).unwrap();
     // URL construction is tested implicitly during service creation
 
     // Test ownCloud URL construction
@@ -214,7 +214,7 @@ fn test_webdav_response_parsing_comprehensive() {
         server_type: Some("nextcloud".to_string()),
     };
 
-    let service = WebDAVService::new(config.clone()).unwrap();
+    let _service = WebDAVService::new(config.clone()).unwrap();
     
     // Test Nextcloud response parsing
     let nextcloud_response = mock_nextcloud_propfind_response();
@@ -269,7 +269,7 @@ fn test_empty_folder_parsing() {
         server_type: Some("generic".to_string()),
     };
 
-    let service = WebDAVService::new(config).unwrap();
+    let _service = WebDAVService::new(config).unwrap();
     let response = mock_empty_folder_response();
     
     let files = parse_propfind_response(&response);
@@ -291,7 +291,7 @@ fn test_malformed_xml_handling() {
         server_type: Some("nextcloud".to_string()),
     };
 
-    let service = WebDAVService::new(config).unwrap();
+    let _service = WebDAVService::new(config).unwrap();
     let response = mock_malformed_xml_response();
     
     // Current simple parser might still extract some data from malformed XML

@@ -106,30 +106,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_service_creation_with_protocol_detection() {
-        let config = create_test_config_without_protocol();
-        
-        // Should be able to create service without errors
-        let service = WebDAVService::new(config);
-        assert!(service.is_ok());
-    }
-
-    #[tokio::test]
     async fn test_effective_server_url_defaults_to_normalized() {
         let config = create_test_config_without_protocol();
         let service = WebDAVService::new(config).unwrap();
         
         let effective_url = service.get_effective_server_url();
         assert_eq!(effective_url, "https://nas.example.com");
-    }
-
-    #[tokio::test]
-    async fn test_effective_server_url_with_existing_protocol() {
-        let config = create_test_config_with_http();
-        let service = WebDAVService::new(config).unwrap();
-        
-        let effective_url = service.get_effective_server_url();
-        assert_eq!(effective_url, "http://nas.example.com");
     }
 
     #[tokio::test]

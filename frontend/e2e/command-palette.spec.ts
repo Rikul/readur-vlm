@@ -37,10 +37,10 @@ test.describe('Command palette', () => {
   test('typing searches documents and Enter opens the top result', async ({ dynamicUserPage: page }) => {
     const helpers = new TestHelpers(page);
     const id = await helpers.uploadDocumentViaAPI(TEST_FILES.test1);
-    await helpers.waitForOCRComplete(id);
-
+    // Load the page while OCR runs rather than after it.
     await page.goto('/home');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await helpers.waitForOCRComplete(id);
     await page.keyboard.press('ControlOrMeta+k');
     await input(page).fill('some text from text');
 

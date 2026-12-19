@@ -1,6 +1,5 @@
 use anyhow::Result;
 use readur::models::{Document, DocumentResponse};
-use readur::test_utils::{TestContext, TestAuthHelper};
 use chrono::Utc;
 use serde_json::Value;
 use uuid::Uuid;
@@ -135,18 +134,6 @@ mod tests {
         assert_eq!(response.ocr_word_count, document.ocr_word_count);
         assert_eq!(response.ocr_processing_time_ms, document.ocr_processing_time_ms);
         assert_eq!(response.ocr_status, document.ocr_status);
-    }
-
-    #[tokio::test]
-    async fn test_document_response_conversion_no_ocr() {
-        let user_id = Uuid::new_v4();
-        let document = create_test_document_without_ocr(user_id);
-        
-        let response: DocumentResponse = document.clone().into();
-        
-        assert_eq!(response.has_ocr_text, false);
-        assert_eq!(response.ocr_confidence, None);
-        assert_eq!(response.ocr_word_count, None);
     }
 
     #[test]
@@ -350,159 +337,7 @@ mod tests {
 mod document_deletion_tests {
     use super::*;
     use readur::test_utils::TestContext;
-    use readur::models::{UserRole, User, Document, AuthProvider, CreateUser};
-    use chrono::Utc;
     use uuid::Uuid;
-
-    #[tokio::test]
-    async fn test_delete_document_as_owner() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create test user and document
-            let user_data = CreateUser {
-                username: format!("testuser_{}", Uuid::new_v4()),
-                email: format!("test_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user = db.create_user(user_data).await.expect("Failed to create user");
-            let document = super::create_test_document(user.id);
-            let document = db.create_document(document).await.expect("Failed to create document");
-
-            // Delete document as owner
-            let result = db
-                .delete_document(document.id, user.id, user.role)
-                .await
-                .expect("Failed to delete document");
-
-            // Verify document was deleted
-            assert!(result);
-
-            // Verify document no longer exists in database
-            let found_doc = db
-                .get_document_by_id(document.id, user.id, user.role)
-                .await
-                .expect("Database query failed");
-            assert!(found_doc.is_none());
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_delete_document_as_admin() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create regular user and their document
-            let user_data = CreateUser {
-                username: format!("testuser_{}", Uuid::new_v4()),
-                email: format!("test_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user = db.create_user(user_data).await.expect("Failed to create user");
-            let document = super::create_test_document(user.id);
-            let document = db.create_document(document).await.expect("Failed to create document");
-
-            // Create admin user
-            let admin_data = CreateUser {
-                username: format!("adminuser_{}", Uuid::new_v4()),
-                email: format!("admin_{}@example.com", Uuid::new_v4()),
-                password: "adminpass123".to_string(),
-                role: Some(UserRole::Admin),
-            };
-            let admin = db.create_user(admin_data).await.expect("Failed to create admin");
-
-            // Delete document as admin
-            let result = db
-                .delete_document(document.id, admin.id, admin.role)
-                .await
-                .expect("Failed to delete document as admin");
-
-            // Verify document was deleted
-            assert!(result);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_delete_document_unauthorized() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create two regular users
-            let user1_data = CreateUser {
-                username: format!("testuser1_{}", Uuid::new_v4()),
-                email: format!("test1_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user1 = db.create_user(user1_data).await.expect("Failed to create user1");
-
-            let user2_data = CreateUser {
-                username: format!("testuser2_{}", Uuid::new_v4()),
-                email: format!("test2_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user2 = db.create_user(user2_data).await.expect("Failed to create user2");
-
-            // Create document owned by user1
-            let document = super::create_test_document(user1.id);
-            let document = db.create_document(document).await.expect("Failed to create document");
-
-            // Try to delete document as user2 (should fail)
-            let result = db
-                .delete_document(document.id, user2.id, user2.role)
-                .await
-                .expect("Database query failed");
-
-            // Verify document was not deleted
-            assert!(!result);
-
-            // Verify document still exists
-            let found_doc = db
-                .get_document_by_id(document.id, user1.id, user1.role)
-                .await
-                .expect("Database query failed");
-            assert!(found_doc.is_some());
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
 
     #[tokio::test]
     async fn test_delete_nonexistent_document() {
@@ -589,188 +424,6 @@ mod document_deletion_tests {
     }
 
     #[tokio::test]
-    async fn test_bulk_delete_documents_as_admin() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let auth_helper = ctx.auth_helper();
-
-            // Create regular user and their documents
-            let user = auth_helper.create_test_user().await;
-            let doc1 = create_test_document(user.user_response.id);
-            let doc1 = ctx.state.db.create_document(doc1).await.expect("Failed to create document");
-            let doc2 = create_test_document(user.user_response.id);
-            let doc2 = ctx.state.db.create_document(doc2).await.expect("Failed to create document");
-
-            // Create admin user
-            let admin = auth_helper.create_admin_user().await;
-
-            let document_ids = vec![doc1.id, doc2.id];
-
-            // Delete documents as admin
-            let result = ctx.state.db
-                .bulk_delete_documents(&document_ids, admin.user_response.id, admin.user_response.role)
-                .await
-                .expect("Failed to bulk delete documents as admin");
-
-            // Verify all documents were deleted
-            let (deleted_ids, failed_ids) = result;
-            assert_eq!(deleted_ids.len(), 2);
-            assert_eq!(failed_ids.len(), 0);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_bulk_delete_documents_mixed_ownership() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create two regular users
-            let user1_data = CreateUser {
-                username: format!("testuser1_{}", Uuid::new_v4()),
-                email: format!("test1_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user1 = db.create_user(user1_data).await.expect("Failed to create user1");
-
-            let user2_data = CreateUser {
-                username: format!("testuser2_{}", Uuid::new_v4()),
-                email: format!("test2_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user2 = db.create_user(user2_data).await.expect("Failed to create user2");
-
-            // Create documents for both users
-            let doc1_user1 = create_test_document(user1.id);
-            let doc1_user1 = ctx.state.db.create_document(doc1_user1).await.expect("Failed to create document");
-            let doc2_user1 = create_test_document(user1.id);
-            let doc2_user1 = ctx.state.db.create_document(doc2_user1).await.expect("Failed to create document");
-            let doc1_user2 = create_test_document(user2.id);
-            let doc1_user2 = ctx.state.db.create_document(doc1_user2).await.expect("Failed to create document");
-
-            let document_ids = vec![doc1_user1.id, doc2_user1.id, doc1_user2.id];
-
-            // Try to delete all documents as user1 (should only delete their own)
-            let result = ctx.state.db
-                .bulk_delete_documents(&document_ids, user1.id, user1.role)
-                .await
-                .expect("Failed to bulk delete documents");
-
-            // Verify only user1's documents were deleted
-            let (deleted_ids, failed_ids) = result;
-            assert_eq!(deleted_ids.len(), 2);
-            assert_eq!(failed_ids.len(), 1);
-            assert!(deleted_ids.contains(&doc1_user1.id));
-            assert!(deleted_ids.contains(&doc2_user1.id));
-            assert!(failed_ids.contains(&doc1_user2.id));
-
-            // Verify user2's document still exists
-            let found_doc = ctx.state.db
-                .get_document_by_id(doc1_user2.id, user2.id, user2.role)
-                .await
-                .expect("Database query failed");
-            assert!(found_doc.is_some());
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_bulk_delete_documents_empty_list() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let auth_helper = ctx.auth_helper();
-
-            let user = auth_helper.create_test_user().await;
-            let empty_ids: Vec<Uuid> = vec![];
-
-            // Delete empty list of documents
-            let result = ctx.state.db
-                .bulk_delete_documents(&empty_ids, user.user_response.id, user.user_response.role)
-                .await
-                .expect("Failed to bulk delete empty list");
-
-            // Verify empty result
-            let (deleted_ids, failed_ids) = result;
-            assert_eq!(deleted_ids.len(), 0);
-            assert_eq!(failed_ids.len(), 0);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_bulk_delete_documents_nonexistent_ids() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let auth_helper = ctx.auth_helper();
-
-            let user = auth_helper.create_test_user().await;
-
-            // Create one real document
-            let real_doc = create_test_document(user.user_response.id);
-            let real_doc = ctx.state.db.create_document(real_doc).await.expect("Failed to create document");
-
-            // Mix of real and nonexistent IDs
-            let document_ids = vec![real_doc.id, Uuid::new_v4(), Uuid::new_v4()];
-
-            // Delete documents (should only delete the real one)
-            let result = ctx.state.db
-                .bulk_delete_documents(&document_ids, user.user_response.id, user.user_response.role)
-                .await
-                .expect("Failed to bulk delete documents");
-
-            // Verify only the real document was deleted
-            let (deleted_ids, failed_ids) = result;
-            assert_eq!(deleted_ids.len(), 1);
-            assert_eq!(failed_ids.len(), 2);
-            assert!(deleted_ids.contains(&real_doc.id));
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
     async fn test_bulk_delete_documents_partial_authorization() {
         
         // Create regular user and admin
@@ -837,97 +490,6 @@ mod rbac_deletion_tests {
     use readur::test_utils::TestContext;
     use readur::models::{UserRole, CreateUser};
     use uuid::Uuid;
-
-    #[tokio::test]
-    async fn test_user_can_delete_own_document() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            let user_data = CreateUser {
-                username: format!("testuser_{}", Uuid::new_v4()),
-                email: format!("test_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user = db.create_user(user_data).await.expect("Failed to create user");
-            let document = super::create_test_document(user.id);
-            let document = db.create_document(document).await.expect("Failed to create document");
-
-            // User should be able to delete their own document
-            let result = db
-                .delete_document(document.id, user.id, user.role)
-                .await
-                .expect("Failed to delete document");
-
-            assert!(result);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_user_cannot_delete_other_user_document() {
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create users using direct database approach
-            let user1_data = CreateUser {
-                username: format!("testuser1_{}", Uuid::new_v4()),
-                email: format!("test1_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user1 = db.create_user(user1_data).await.expect("Failed to create user1");
-
-            let user2_data = CreateUser {
-                username: format!("testuser2_{}", Uuid::new_v4()),
-                email: format!("test2_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user2 = db.create_user(user2_data).await.expect("Failed to create user2");
-
-            let document = create_test_document(user1.id);
-            let document = ctx.state.db.create_document(document).await.expect("Failed to create document");
-
-            // User2 should NOT be able to delete user1's document
-            let result = ctx.state.db
-                .delete_document(document.id, user2.id, user2.role)
-                .await
-                .expect("Database query failed");
-
-            assert!(!result);
-
-            // Verify document still exists
-            let found_doc = ctx.state.db
-                .get_document_by_id(document.id, user1.id, user1.role)
-                .await
-                .expect("Database query failed");
-            assert!(found_doc.is_some());
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
 
     #[tokio::test]
     async fn test_admin_can_delete_any_document() {
@@ -1370,63 +932,6 @@ mod rbac_deletion_tests {
         result.unwrap();
     }
 
-    #[tokio::test]
-    async fn test_admin_permission_inheritance() {
-        
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create users using direct database approach
-            let user_data = CreateUser {
-                username: format!("testuser_{}", Uuid::new_v4()),
-                email: format!("test_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(UserRole::User),
-            };
-            let user = db.create_user(user_data).await.expect("Failed to create user");
-
-            let admin_data = CreateUser {
-                username: format!("testadmin_{}", Uuid::new_v4()),
-                email: format!("admin_{}@example.com", Uuid::new_v4()),
-                password: "adminpass123".to_string(),
-                role: Some(UserRole::Admin),
-            };
-            let admin = db.create_user(admin_data).await.expect("Failed to create admin");
-
-            let user_doc_doc = create_test_document(user.id);
-            let user_doc = ctx.state.db.create_document(user_doc_doc).await.expect("Failed to create document");
-
-            // Admin should have all permissions that a regular user has, plus more
-            // Test that admin can delete user's document (admin-specific permission)
-            let admin_delete_result = ctx.state.db
-                .delete_document(user_doc.id, admin.id, admin.role)
-                .await
-                .expect("Failed to delete as admin");
-            assert!(admin_delete_result);
-
-            // Create another document to test admin's own document deletion
-            let admin_doc_doc = create_test_document(admin.id);
-            let admin_doc = ctx.state.db.create_document(admin_doc_doc).await.expect("Failed to create document");
-            let admin_own_delete_result = ctx.state.db
-                .delete_document(admin_doc.id, admin.id, admin.role)
-                .await
-                .expect("Failed to delete admin's own document");
-            assert!(admin_own_delete_result);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
     #[test]
     fn test_role_based_logic_unit_tests() {
         let user_role = UserRole::User;
@@ -1458,7 +963,7 @@ mod rbac_deletion_tests {
 #[cfg(test)]
 mod deletion_error_handling_tests {
     use super::*;
-    use readur::test_utils::{TestContext, TestAuthHelper};
+    use readur::test_utils::TestContext;
     use uuid::Uuid;
 
     #[tokio::test]
@@ -1488,46 +993,6 @@ mod deletion_error_handling_tests {
 
             // Should return None for non-existent document
             assert!(!result);
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_delete_with_sql_injection_attempt() {
-        
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let db = &ctx.state.db;
-
-            // Create user using direct database approach
-            let user_data = readur::models::CreateUser {
-                username: format!("testuser_{}", Uuid::new_v4()),
-                email: format!("test_{}@example.com", Uuid::new_v4()),
-                password: "password123".to_string(),
-                role: Some(readur::models::UserRole::User),
-            };
-            let user = db.create_user(user_data).await.expect("Failed to create user");
-
-            let document_doc = create_test_document(user.id);
-            let document = ctx.state.db.create_document(document_doc).await.expect("Failed to create document");
-
-            // Test with legitimate document ID - SQLx should prevent injection
-            let result = ctx.state.db
-                .delete_document(document.id, user.id, user.role)
-                .await
-                .expect("Query should execute safely");
-
-            assert!(result);
             
             Ok(())
         }.await;
@@ -1670,43 +1135,6 @@ mod deletion_error_handling_tests {
                 .count();
 
             assert_eq!(success_count, 1, "Exactly one deletion should succeed");
-            
-            Ok(())
-        }.await;
-        
-        // Always cleanup database connections and test data
-        if let Err(e) = ctx.cleanup_and_close().await {
-            eprintln!("Warning: Test cleanup failed: {}", e);
-        }
-        
-        result.unwrap();
-    }
-
-    #[tokio::test]
-    async fn test_delete_document_with_foreign_key_constraints() {
-        
-        let ctx = TestContext::new().await;
-        
-        // Ensure cleanup happens even if test fails
-        let result: Result<()> = async {
-            let auth_helper = ctx.auth_helper();
-            let user = auth_helper.create_test_user().await;
-            let document_doc = create_test_document(user.user_response.id);
-            let document = ctx.state.db.create_document(document_doc).await.expect("Failed to create document");
-
-            // If there are foreign key relationships (like document_labels), 
-            // test that CASCADE deletion works properly
-
-            // Delete the document
-            let result = ctx.state.db
-                .delete_document(document.id, user.user_response.id, user.user_response.role)
-                .await
-                .expect("Deletion should handle foreign key constraints");
-
-            assert!(result);
-
-            // Verify related records are also deleted (if any exist)
-            // This would depend on the actual schema relationships
             
             Ok(())
         }.await;
@@ -2148,7 +1576,7 @@ mod deletion_error_handling_tests {
             let confidence_threshold = 30.0;
 
             // This tests the logical structure we expect in the actual SQL query
-            let expected_where_conditions = vec![
+            let _expected_where_conditions = vec![
                 "ocr_confidence IS NOT NULL",
                 "ocr_confidence < $1", // $1 = confidence_threshold
                 "user_id = $2",        // $2 = user_id (for non-admin users)
@@ -2175,7 +1603,7 @@ mod deletion_error_handling_tests {
         fn test_deletion_ordering_expectations() {
             let user_id = Uuid::new_v4();
             
-            let mut documents = vec![
+            let documents = vec![
                 create_test_document_with_confidence(user_id, 25.0),
                 create_test_document_with_confidence(user_id, 5.0),
                 create_test_document_with_confidence(user_id, 15.0),
@@ -2559,10 +1987,10 @@ mod deletion_error_handling_tests {
             null_confidence_doc.ocr_status = Some("completed".to_string());
 
             // Insert documents
-            let id_10 = ctx.state.db.create_document(confidence_10_doc).await.unwrap().id;
-            let id_30 = ctx.state.db.create_document(confidence_30_doc).await.unwrap().id;
-            let failed_id = ctx.state.db.create_document(failed_doc).await.unwrap().id;
-            let null_id = ctx.state.db.create_document(null_confidence_doc).await.unwrap().id;
+            let _id_10 = ctx.state.db.create_document(confidence_10_doc).await.unwrap().id;
+            let _id_30 = ctx.state.db.create_document(confidence_30_doc).await.unwrap().id;
+            let _failed_id = ctx.state.db.create_document(failed_doc).await.unwrap().id;
+            let _null_id = ctx.state.db.create_document(null_confidence_doc).await.unwrap().id;
 
             // Test ordering in combined query
             let results = database

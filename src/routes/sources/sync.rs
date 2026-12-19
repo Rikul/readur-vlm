@@ -132,7 +132,8 @@ pub async fn stop_sync(
     Path(source_id): Path<Uuid>,
     State(state): State<Arc<AppState>>,
 ) -> Result<StatusCode, StatusCode> {
-    let source = state
+    // Only the owner may stop it: 404s for any other user.
+    state
         .db
         .get_source(auth_user.user.id, source_id)
         .await
@@ -740,12 +741,6 @@ fn url_origin(url: &str) -> Option<String> {
         return None;
     }
     Some(format!("{}://{}", scheme, authority))
-}
-
-/// Extract JWT token from WebSocket headers securely
-/// Uses Sec-WebSocket-Protocol header to avoid token exposure in logs/URLs
-fn extract_websocket_token(headers: &HeaderMap) -> Option<String> {
-    extract_websocket_token_and_protocol(headers).map(|(token, _)| token)
 }
 
 /// Extract JWT token and protocol string from WebSocket headers

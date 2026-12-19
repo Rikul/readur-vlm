@@ -103,6 +103,7 @@ mod pr_migration_validation_tests {
 
     // Data structures for comprehensive testing
     
+    #[allow(dead_code)]
     struct ComprehensiveTestData {
         users: Vec<TestUser>,
         documents: Vec<TestDocument>,
@@ -110,12 +111,14 @@ mod pr_migration_validation_tests {
         total_records: usize,
     }
     
+    #[allow(dead_code)]
     struct TestUser {
         id: Uuid,
         username: String,
         role: String,
     }
     
+    #[allow(dead_code)]
     struct TestDocument {
         id: Uuid,
         user_id: Uuid,
@@ -125,6 +128,7 @@ mod pr_migration_validation_tests {
         metadata: DocumentMetadata,
     }
     
+    #[allow(dead_code)]
     struct DocumentMetadata {
         file_size: i64,
         mime_type: String,
@@ -132,6 +136,7 @@ mod pr_migration_validation_tests {
         tags: Vec<String>,
     }
     
+    #[allow(dead_code)]
     struct TestScenario {
         name: String,
         description: String,
@@ -139,6 +144,7 @@ mod pr_migration_validation_tests {
         record_count: usize,
     }
     
+    #[allow(dead_code)]
     struct SchemaSnapshot {
         tables: Vec<TableInfo>,
         indexes: Vec<String>,
@@ -146,12 +152,14 @@ mod pr_migration_validation_tests {
         views: Vec<String>,
     }
     
+    #[allow(dead_code)]
     struct TableInfo {
         name: String,
         columns: Vec<ColumnInfo>,
         row_count: i64,
     }
     
+    #[allow(dead_code)]
     struct ColumnInfo {
         name: String,
         data_type: String,
@@ -363,7 +371,7 @@ mod pr_migration_validation_tests {
         .unwrap();
     }
     
-    async fn verify_migrations_with_data(pool: &PgPool, test_data: &ComprehensiveTestData) {
+    async fn verify_migrations_with_data(pool: &PgPool, _test_data: &ComprehensiveTestData) {
         // Count records before any potential data migration
         let doc_count_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents")
             .fetch_one(pool)
@@ -637,7 +645,7 @@ mod pr_migration_validation_tests {
         }
     }
     
-    fn verify_schema_changes(before: &SchemaSnapshot, after: &SchemaSnapshot, migrations: &[String]) {
+    fn verify_schema_changes(before: &SchemaSnapshot, after: &SchemaSnapshot, _migrations: &[String]) {
         println!("📋 Verifying schema changes...");
         
         // Check for new tables

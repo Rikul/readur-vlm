@@ -53,6 +53,7 @@ impl MockWebDAVServiceForSmartSync {
         results.insert(path.to_string(), result);
     }
 
+    #[allow(deprecated)]
     async fn mock_discover_files_and_directories(
         &self,
         directory_path: &str,
@@ -118,13 +119,11 @@ impl MockWebDAVServiceForSmartSync {
         }
     }
 
-    fn get_call_count(&self) -> u32 {
-        *self.call_count.lock().unwrap()
-    }
 }
 
 /// Test concurrent smart sync evaluations with different ETag scenarios
 #[tokio::test]
+#[allow(deprecated)]
 async fn test_concurrent_smart_sync_etag_evaluation() {
     let (_test_context, state, user_id) = create_smart_sync_test_state().await;
     

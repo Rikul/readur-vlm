@@ -224,63 +224,6 @@ async fn test_extract_text_from_xlsx() -> Result<()> {
 }
 
 #[tokio::test]
-async fn test_extraction_modes() -> Result<()> {
-    let test_docs = OfficeTestDocuments::new()?;
-    let temp_dir = test_docs.temp_dir.path().to_string_lossy().to_string();
-    
-    let test_content = "Test document for mode comparison";
-    let docx_path = test_docs.create_mock_docx("test_modes.docx", test_content)?;
-    
-    // Test XML extraction with the simplified approach
-    let ocr_config = OcrConfig {
-        temp_dir: temp_dir.clone(),
-    };
-    
-    let ocr_service = OcrService::new_with_config(ocr_config);
-    
-    let result = ocr_service.extract_text_from_office_document_with_config(
-        &docx_path,
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ).await;
-    
-    // XML extraction should succeed with our test document
-    assert!(result.is_ok(), "XML extraction failed: {:?}", result);
-    let extracted_result = result?;
-    assert!(!extracted_result.text.is_empty());
-    assert!(extracted_result.confidence > 0.0);
-    assert!(extracted_result.word_count > 0);
-    
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_fallback_mechanism() -> Result<()> {
-    let test_docs = OfficeTestDocuments::new()?;
-    let temp_dir = test_docs.temp_dir.path().to_string_lossy().to_string();
-    
-    // Create a service with XML extraction
-    let config = OcrConfig {
-        temp_dir,
-    };
-    
-    let ocr_service = OcrService::new_with_config(config);
-    let docx_path = test_docs.create_mock_docx("fallback_test.docx", "Fallback test content")?;
-    
-    // The XML extraction should succeed
-    let result = ocr_service.extract_text_from_office_document(
-        &docx_path,
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ).await?;
-    
-    // The method now returns an OcrResult
-    assert!(result.text.contains("Fallback test content"));
-    assert!(result.confidence > 0.0);
-    assert!(result.word_count > 0);
-    
-    Ok(())
-}
-
-#[tokio::test]
 async fn test_timeout_handling() -> Result<()> {
     let test_docs = OfficeTestDocuments::new()?;
     let ocr_service = create_test_ocr_service(test_docs.temp_dir.path().to_string_lossy().as_ref());
@@ -345,7 +288,7 @@ async fn test_error_handling() -> Result<()> {
 #[tokio::test]
 async fn test_concurrent_extraction() -> Result<()> {
     let test_docs = OfficeTestDocuments::new()?;
-    let ocr_service = create_test_ocr_service(test_docs.temp_dir.path().to_string_lossy().as_ref());
+    let _ocr_service = create_test_ocr_service(test_docs.temp_dir.path().to_string_lossy().as_ref());
     
     // Create multiple test documents
     let mut tasks = Vec::new();

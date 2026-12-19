@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use thiserror::Error;
 
-use super::{impl_into_response, AppError, ErrorCategory, ErrorSeverity};
+use super::{AppError, ErrorCategory, ErrorSeverity};
 
 #[derive(Error, Debug)]
 pub enum ApiKeyError {

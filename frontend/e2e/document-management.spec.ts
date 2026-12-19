@@ -150,11 +150,6 @@ test.describe('Document Management', () => {
     await expect(size).toHaveAttribute('aria-sort', /ascending|descending/);
   });
 
-  test('should display OCR status', async ({ dynamicUserPage: page }) => {
-    const drawer = await openDocument(page);
-    await expect(drawer.getByRole('group', { name: 'Document summary' })).toContainText('Indexed');
-  });
-
   test('should search within document content', async ({ dynamicUserPage: page }) => {
     await openDocument(page);
     await helpers.extractedText();

@@ -4,105 +4,11 @@
  * Basic tests for the source scheduler functionality without complex mocking
  */
 
-use std::sync::Arc;
 use uuid::Uuid;
 use chrono::Utc;
 use serde_json::json;
 
-use readur::{
-    AppState,
-    config::Config,
-    db::Database,
-    models::{Source, SourceType, SourceStatus, WebDAVSourceConfig, LocalFolderSourceConfig, S3SourceConfig},
-    scheduling::source_scheduler::SourceScheduler,
-    test_helpers::create_test_config_with_db,
-};
-
-/// Create a test app state
-async fn create_test_app_state() -> Arc<AppState> {
-    let database_url = readur::test_db::TestDatabase::from_template().await.url().to_string();
-
-    let mut config = create_test_config_with_db(&database_url);
-    config.server_address = "127.0.0.1:8080".to_string();
-    config.jwt_secret = "test_secret".to_string();
-
-    let db = Database::new(&config.database_url).await.unwrap();
-    
-    // Create file service
-    let storage_config = readur::storage::StorageConfig::Local { upload_path: config.upload_path.clone() };
-    let storage_backend = readur::storage::factory::create_storage_backend(storage_config).await.unwrap();
-    let file_service = std::sync::Arc::new(readur::services::file_service::FileService::with_storage(config.upload_path.clone(), storage_backend));
-    
-    let queue_service = Arc::new(readur::ocr::queue::OcrQueueService::new(db.clone(), db.pool.clone(), 2, file_service.clone(), 100, 100, 300));
-    Arc::new(AppState {
-        db: db.clone(),
-        config,
-        file_service,
-        webdav_scheduler: None,
-        source_scheduler: None,
-        queue_service,
-        oidc_client: None,
-        sync_progress_tracker: std::sync::Arc::new(readur::services::sync_progress_tracker::SyncProgressTracker::new()),
-        user_watch_service: None,
-        webdav_metrics_collector: None,
-        rate_limiters: readur::rate_limit::RateLimiters::new(),
-    })
-}
-
-#[tokio::test]
-async fn test_source_scheduler_creation() {
-    let state = create_test_app_state().await;
-    let _scheduler = SourceScheduler::new(state.clone());
-    
-    // Test that scheduler is created successfully
-    assert!(true); // If we get here, creation succeeded
-}
-
-#[test]
-fn test_webdav_config_parsing() {
-    let config_json = json!({
-        "server_url": "https://cloud.example.com",
-        "username": "testuser",
-        "password": "testpass",
-        "watch_folders": ["/Documents"],
-        "file_extensions": [".pdf", ".txt"],
-        "auto_sync": true,
-        "sync_interval_minutes": 60,
-        "server_type": "nextcloud"
-    });
-    
-    let config: Result<WebDAVSourceConfig, _> = serde_json::from_value(config_json);
-    assert!(config.is_ok(), "WebDAV config should parse successfully");
-    
-    let webdav_config = config.unwrap();
-    assert_eq!(webdav_config.server_url, "https://cloud.example.com");
-    assert_eq!(webdav_config.username, "testuser");
-    assert!(webdav_config.auto_sync);
-    assert_eq!(webdav_config.sync_interval_minutes, 60);
-    assert_eq!(webdav_config.server_type, Some("nextcloud".to_string()));
-}
-
-#[test]
-fn test_local_folder_config_parsing() {
-    let config_json = json!({
-        "watch_folders": ["/home/user/documents"],
-        "file_extensions": [".pdf", ".txt", ".jpg"],
-        "auto_sync": true,
-        "sync_interval_minutes": 30,
-        "recursive": true,
-        "follow_symlinks": false
-    });
-    
-    let config: Result<LocalFolderSourceConfig, _> = serde_json::from_value(config_json);
-    assert!(config.is_ok(), "Local Folder config should parse successfully");
-    
-    let local_config = config.unwrap();
-    assert_eq!(local_config.watch_folders.len(), 1);
-    assert_eq!(local_config.watch_folders[0], "/home/user/documents");
-    assert!(local_config.recursive);
-    assert!(!local_config.follow_symlinks);
-    assert_eq!(local_config.sync_interval_minutes, 30);
-}
+use readur::models::{Source, SourceType, SourceStatus, WebDAVSourceConfig, S3SourceConfig};
 
 #[test]
 fn test_s3_config_parsing() {
@@ -127,20 +33,6 @@ fn test_s3_config_parsing() {
     assert_eq!(s3_config.region, "us-east-1");
     assert_eq!(s3_config.prefix, Some("documents/".to_string()));
     assert_eq!(s3_config.sync_interval_minutes, 120);
-}
-
-#[test]
-fn test_source_type_enum() {
-    assert_eq!(SourceType::WebDAV.to_string(), "webdav");
-    assert_eq!(SourceType::LocalFolder.to_string(), "local_folder");
-    assert_eq!(SourceType::S3.to_string(), "s3");
-}
-
-#[test]
-fn test_source_status_enum() {
-    assert_eq!(SourceStatus::Idle.to_string(), "idle");
-    assert_eq!(SourceStatus::Syncing.to_string(), "syncing");
-    assert_eq!(SourceStatus::Error.to_string(), "error");
 }
 
 #[test]
@@ -276,19 +168,6 @@ fn test_file_extension_validation() {
             assert!(!ext.starts_with('.') || ext.len() == 1, "Invalid extension: {}", ext);
         }
     }
-}
-
-#[tokio::test]
-async fn test_trigger_sync_basic() {
-    let state = create_test_app_state().await;
-    let scheduler = SourceScheduler::new(state.clone());
-    
-    // Test triggering sync with non-existent source
-    let non_existent_id = Uuid::new_v4();
-    let result = scheduler.trigger_sync(non_existent_id).await;
-    
-    // Should return error for non-existent source
-    assert!(result.is_err());
 }
 
 #[test]

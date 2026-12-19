@@ -113,28 +113,6 @@ impl OcrFailureCountingTestClient {
         Ok(result)
     }
     
-    /// Upload a document (for creating test data)
-    async fn upload_document(&self, filename: &str, content: &[u8]) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
-        let form = reqwest::multipart::Form::new()
-            .part("file", reqwest::multipart::Part::bytes(content.to_vec())
-                .file_name(filename.to_string())
-                .mime_str("application/pdf")?);
-        
-        let response = self.client
-            .post(&format!("{}/api/documents/upload", get_base_url()))
-            .header("Authorization", self.get_auth_header())
-            .multipart(form)
-            .timeout(TIMEOUT)
-            .send()
-            .await?;
-        
-        if !response.status().is_success() {
-            return Err(format!("Upload failed: {}", response.text().await?).into());
-        }
-        
-        let document: Value = response.json().await?;
-        Ok(document)
-    }
 }
 
 #[tokio::test]

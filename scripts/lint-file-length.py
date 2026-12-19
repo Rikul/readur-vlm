@@ -125,17 +125,16 @@ MIN_SCANNED = 300
 # raise a number to land a change -- that is the exact regression this blocks.
 # Regenerate with `mise run lines-baseline` (it warns about any raised entry).
 BASELINE: dict[str, int] = {
-    "tests/integration_documents_database_tests.rs": 2702,
-    "src/services/webdav/service.rs": 1870,
-    "src/ocr/enhanced.rs": 1930,
-    "tests/webdav_stress_tests.rs": 1879,
+    "tests/integration_documents_database_tests.rs": 2130,
+    "src/services/webdav/service.rs": 1869,
+    "src/ocr/enhanced.rs": 1841,
+    "tests/webdav_stress_tests.rs": 1872,
     "src/test_utils.rs": 1680,
-    "tests/integration_file_processing_pipeline_tests.rs": 1687,
-    "tests/integration_source_sync_cancellation_workflow_tests.rs": 1529,
-    "src/ocr/xml_extractor.rs": 1399,
-    "src/ocr/queue.rs": 1298,
+    "tests/integration_file_processing_pipeline_tests.rs": 1596,
+    "tests/integration_source_sync_cancellation_workflow_tests.rs": 1525,
+    "src/ocr/xml_extractor.rs": 1391,
+    "src/ocr/queue.rs": 1294,
     "src/config.rs": 1035,
-    "tests/integration_ocrmypdf_strategy_validation_tests.rs": 1037,
 }
 
 

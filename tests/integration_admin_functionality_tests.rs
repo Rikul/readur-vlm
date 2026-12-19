@@ -11,12 +11,11 @@
 
 use serde_json::{json, Value};
 use uuid::Uuid;
-use axum::http::StatusCode;
 use axum::body::Body;
 use axum::http::Request;
 use tower::ServiceExt;
 
-use readur::models::{CreateUser, UpdateUser, UserRole};
+use readur::models::{CreateUser, UserRole};
 use readur::test_utils::{TestContext, TestAuthHelper};
 
 /// Test client with admin capabilities

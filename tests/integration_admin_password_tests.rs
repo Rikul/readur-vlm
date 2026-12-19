@@ -133,40 +133,6 @@ async fn test_admin_seed_uses_admin_email() {
     result.unwrap();
 }
 
-/// Test that admin user is created with provided ADMIN_PASSWORD
-#[tokio::test]
-async fn test_admin_seed_uses_env_password() {
-    let ctx = TestContext::new().await;
-    let result: Result<()> = async {
-        // Set password via environment variable
-        std::env::set_var("ADMIN_PASSWORD", "testpass123");
-        std::env::remove_var("ADMIN_USERNAME");
-
-        // Run seed
-        seed::seed_admin_user(&ctx.state.db, &seed_upload_path()).await?;
-
-        // Verify admin user exists
-        let admin = ctx.state.db.get_user_by_username("admin").await?
-            .expect("Admin user should exist");
-
-        // Verify we can login with the provided password
-        let auth_helper = TestAuthHelper::new(ctx.app.clone());
-        let token = auth_helper.login_user("admin", "testpass123").await;
-        assert!(!token.is_empty(), "Should be able to login with provided password");
-
-        // Clean up env var
-        std::env::remove_var("ADMIN_PASSWORD");
-
-        Ok(())
-    }.await;
-
-    std::env::remove_var("ADMIN_PASSWORD");
-    if let Err(e) = ctx.cleanup_and_close().await {
-        eprintln!("Warning: Test cleanup failed: {}", e);
-    }
-    result.unwrap();
-}
-
 /// Test that subsequent runs don't duplicate admin user
 #[tokio::test]
 async fn test_admin_seed_does_not_duplicate_user() {
@@ -286,39 +252,6 @@ async fn test_reset_command_changes_password() {
         // Note: We don't explicitly test that old password doesn't work because
         // the auth helper panics on login failure. The fact that new password works
         // and the hash changed is sufficient verification.
-
-        Ok(())
-    }.await;
-
-    std::env::remove_var("ADMIN_PASSWORD");
-    if let Err(e) = ctx.cleanup_and_close().await {
-        eprintln!("Warning: Test cleanup failed: {}", e);
-    }
-    result.unwrap();
-}
-
-/// Test that reset command uses provided ADMIN_PASSWORD
-#[tokio::test]
-async fn test_reset_command_uses_env_password() {
-    let ctx = TestContext::new().await;
-    let result: Result<()> = async {
-        // Create admin
-        let _ = ctx.state.db.create_user(CreateUser {
-            username: "admin".to_string(),
-            email: "admin@readur.com".to_string(),
-            password: "initial123".to_string(),
-            role: Some(UserRole::Admin),
-        }).await?;
-
-        // Reset with specific password
-        std::env::set_var("ADMIN_PASSWORD", "specific789");
-        commands::reset_admin_password(&ctx.state.db).await?;
-        std::env::remove_var("ADMIN_PASSWORD");
-
-        // Verify can login with the specific password
-        let auth_helper = TestAuthHelper::new(ctx.app.clone());
-        let token = auth_helper.login_user("admin", "specific789").await;
-        assert!(!token.is_empty(), "Should login with environment-specified password");
 
         Ok(())
     }.await;

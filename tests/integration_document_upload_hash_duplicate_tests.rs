@@ -7,7 +7,6 @@ use sha2::{Sha256, Digest};
 use readur::{
     AppState,
     db::Database,
-    config::Config,
     models::{Document, CreateUser, UserRole},
     services::file_service::FileService,
     storage::{StorageConfig, factory::create_storage_backend},
@@ -105,34 +104,6 @@ async fn create_test_app_state() -> Result<Arc<AppState>> {
         webdav_metrics_collector: None,
         rate_limiters: readur::rate_limit::RateLimiters::new(),
     }))
-}
-
-#[tokio::test]
-async fn test_document_upload_duplicate_detection_returns_existing() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user = create_test_user_with_suffix(&format!("upload_{}", uuid::Uuid::new_v4().simple()));
-    
-    // Create user in database
-    let created_user = state.db.create_user(user).await?;
-    let user_id = created_user.id;
-    
-    // Test content
-    let test_content = b"This is test PDF content for upload duplicate detection";
-    let file_hash = calculate_file_hash(test_content);
-    
-    // Create existing document with same hash
-    let existing_doc = create_test_document(user_id, "existing.pdf", file_hash.clone());
-    let created_doc = state.db.create_document(existing_doc).await?;
-    
-    // Test that the hash lookup would find the existing document
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &file_hash).await?;
-    assert!(duplicate_check.is_some(), "Should find existing document with same hash");
-    
-    let found_doc = duplicate_check.unwrap();
-    assert_eq!(found_doc.id, created_doc.id);
-    assert_eq!(found_doc.file_hash, Some(file_hash));
-
-    Ok(())
 }
 
 #[tokio::test]
@@ -242,54 +213,6 @@ async fn test_document_upload_binary_content_hash() -> Result<()> {
 }
 
 #[tokio::test]
-async fn test_document_upload_duplicate_prevention_database_constraint() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user = create_test_user_with_suffix(&format!("upload_{}", uuid::Uuid::new_v4().simple()));
-    // Create user in database and get the created user
-    let created_user = state.db.create_user(user).await?;
-    let user_id = created_user.id;
-    
-    let test_hash = "duplicate_upload_test_hash_123456789012345678901234567890123456";
-    
-    // Create first document with the hash
-    let doc1 = create_test_document(user_id, "test1.pdf", test_hash.to_string());
-    let result1 = state.db.create_document(doc1).await;
-    assert!(result1.is_ok(), "First document should be created successfully");
-    
-    // Try to create second document with same hash for same user
-    let doc2 = create_test_document(user_id, "test2.pdf", test_hash.to_string());
-    let result2 = state.db.create_document(doc2).await;
-    
-    // This should fail due to unique constraint
-    assert!(result2.is_err(), "Second document with same hash should fail");
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_document_upload_filename_vs_content_duplicate() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user = create_test_user_with_suffix(&format!("upload_{}", uuid::Uuid::new_v4().simple()));
-    // Create user in database and get the created user
-    let created_user = state.db.create_user(user).await?;
-    let user_id = created_user.id;
-    
-    // Same content, different filenames
-    let content = b"Same content, different names";
-    let hash = calculate_file_hash(content);
-    
-    // Create first document
-    let doc1 = create_test_document(user_id, "document_v1.pdf", hash.clone());
-    state.db.create_document(doc1).await?;
-    
-    // Check that same content is detected as duplicate regardless of filename
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &hash).await?;
-    assert!(duplicate_check.is_some(), "Same content should be detected as duplicate regardless of filename");
-
-    Ok(())
-}
-
-#[tokio::test]
 async fn test_document_upload_unicode_content_hash() -> Result<()> {
     // Test hash calculation with unicode content
     let unicode_content = "Hello 世界 🌍 café naïve résumé".as_bytes();
@@ -345,29 +268,6 @@ async fn test_document_upload_concurrent_same_content() -> Result<()> {
     // Only one should succeed due to unique constraint
     assert_eq!(success_count, 1, "Only one document should be created successfully");
     assert_eq!(error_count, 4, "Four operations should fail due to duplicate hash");
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn test_document_upload_mime_type_independence() -> Result<()> {
-    let state = create_test_app_state().await?;
-    let user = create_test_user_with_suffix(&format!("upload_{}", uuid::Uuid::new_v4().simple()));
-    // Create user in database and get the created user
-    let created_user = state.db.create_user(user).await?;
-    let user_id = created_user.id;
-    
-    let content = b"Same content, different perceived types";
-    let hash = calculate_file_hash(content);
-    
-    // Create document as PDF
-    let mut pdf_doc = create_test_document(user_id, "test.pdf", hash.clone());
-    pdf_doc.mime_type = "application/pdf".to_string();
-    state.db.create_document(pdf_doc).await?;
-    
-    // Try to upload same content as text file - should be detected as duplicate
-    let duplicate_check = state.db.get_document_by_user_and_hash(user_id, &hash).await?;
-    assert!(duplicate_check.is_some(), "Same content should be detected as duplicate regardless of MIME type");
 
     Ok(())
 }

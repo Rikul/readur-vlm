@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use thiserror::Error;
 use uuid::Uuid;
 
-use super::{impl_into_response, AppError, ErrorCategory, ErrorSeverity};
+use super::{AppError, ErrorCategory, ErrorSeverity};
 
 /// Errors related to label management operations
 #[derive(Error, Debug)]

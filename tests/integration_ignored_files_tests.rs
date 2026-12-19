@@ -3,10 +3,10 @@ mod tests {
     use anyhow::Result;
     use readur::db::ignored_files::{
         create_ignored_file, list_ignored_files, get_ignored_file_by_id, delete_ignored_file,
-        is_file_ignored, count_ignored_files, bulk_delete_ignored_files,
+        is_file_ignored,
         create_ignored_file_from_document
     };
-    use readur::models::{CreateIgnoredFile, IgnoredFilesQuery, User, UserRole, Document, AuthProvider};
+    use readur::models::{CreateIgnoredFile, IgnoredFilesQuery};
     use readur::test_utils::{TestContext, TestAuthHelper};
     use uuid::Uuid;
     use chrono::Utc;

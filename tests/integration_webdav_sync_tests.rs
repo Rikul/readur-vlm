@@ -10,14 +10,12 @@
  * - Server type detection (Nextcloud, ownCloud, etc.)
  */
 
-use std::collections::HashMap;
 use uuid::Uuid;
 use chrono::Utc;
-use serde_json::json;
 
 use readur::{
-    models::{WebDAVSourceConfig, SourceType, WebDAVFile, WebDAVCrawlEstimate, WebDAVFolderInfo},
-    services::webdav::{WebDAVService, WebDAVConfig},
+    models::{WebDAVSourceConfig, WebDAVFile, WebDAVCrawlEstimate, WebDAVFolderInfo},
+    services::webdav::WebDAVConfig,
 };
 
 /// Create a test WebDAV configuration
@@ -219,11 +217,11 @@ fn test_etag_comparison_fixes_duplicate_downloads() {
         "Normalized ETags should match to prevent unnecessary redownloads");
     
     // Demonstrate the issue that was fixed
-    let old_behavior_would_mismatch = (server_etag != normalized_stored);
+    let old_behavior_would_mismatch = server_etag != normalized_stored;
     assert!(old_behavior_would_mismatch, 
         "Before fix: quoted vs unquoted ETags would cause unnecessary downloads");
     
-    let new_behavior_matches = (normalized_server == normalized_stored);
+    let new_behavior_matches = normalized_server == normalized_stored;
     assert!(new_behavior_matches, 
         "After fix: normalized ETags match, preventing unnecessary downloads");
 }
@@ -441,61 +439,6 @@ struct SyncStats {
     total_bytes_downloaded: u64,
     sync_duration_ms: u64,
     average_download_speed_mbps: f64,
-}
-
-#[test]
-fn test_concurrent_sync_protection() {
-    // Test data structures that would prevent concurrent syncs
-    use std::sync::{Arc, Mutex};
-    use std::collections::HashSet;
-    
-    let active_syncs: Arc<Mutex<HashSet<Uuid>>> = Arc::new(Mutex::new(HashSet::new()));
-    
-    let source_id = Uuid::new_v4();
-    
-    // Test adding a sync
-    {
-        let mut syncs = active_syncs.lock().unwrap();
-        let was_inserted = syncs.insert(source_id);
-        assert!(was_inserted, "First sync should be allowed");
-    }
-    
-    // Test preventing duplicate sync
-    {
-        let mut syncs = active_syncs.lock().unwrap();
-        let was_inserted = syncs.insert(source_id);
-        assert!(!was_inserted, "Duplicate sync should be prevented");
-    }
-    
-    // Test removing completed sync
-    {
-        let mut syncs = active_syncs.lock().unwrap();
-        let was_removed = syncs.remove(&source_id);
-        assert!(was_removed, "Sync should be removable after completion");
-    }
-}
-
-#[test]
-fn test_file_hash_comparison() {
-    use sha2::{Sha256, Digest};
-    
-    // Test SHA256 hash generation for file deduplication
-    let file_content_1 = b"This is test file content";
-    let file_content_2 = b"This is different content";
-    let file_content_3 = b"This is test file content"; // Same as 1
-    
-    let hash_1 = Sha256::digest(file_content_1);
-    let hash_2 = Sha256::digest(file_content_2);
-    let hash_3 = Sha256::digest(file_content_3);
-    
-    assert_ne!(hash_1, hash_2, "Different content should have different hashes");
-    assert_eq!(hash_1, hash_3, "Same content should have same hashes");
-    
-    // Test hex encoding
-    let hash_1_hex = format!("{:x}", hash_1);
-    let hash_3_hex = format!("{:x}", hash_3);
-    assert_eq!(hash_1_hex, hash_3_hex);
-    assert_eq!(hash_1_hex.len(), 64); // SHA256 is 64 hex characters
 }
 
 #[test]

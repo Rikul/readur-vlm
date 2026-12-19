@@ -199,7 +199,7 @@ async fn test_startup_delay_timing() {
     let start_time = std::time::Instant::now();
     
     // Simulate the 30-second startup delay
-    let delay_duration = Duration::from_secs(30);
+    let _delay_duration = Duration::from_secs(30);
     
     // In a real test, we might use a shorter delay for speed
     let test_delay = Duration::from_millis(100); // Shortened for testing
@@ -432,7 +432,7 @@ fn group_sources_by_type(sources: &[Source]) -> HashMap<SourceType, Vec<&Source>
 #[test]
 fn test_resume_failure_handling() {
     let user_id = Uuid::new_v4();
-    let source = create_interrupted_source(user_id, SourceType::WebDAV);
+    let _source = create_interrupted_source(user_id, SourceType::WebDAV);
     
     // Test different failure scenarios
     let failure_scenarios = vec![
@@ -556,6 +556,7 @@ impl ResumeState {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct ResumeStats {
     files_processed: u32,
     duration: Duration,

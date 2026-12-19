@@ -1,13 +1,8 @@
-use axum::{
-    extract::DefaultBodyLimit,
-    routing::get,
-    Router,
-};
+use axum::extract::DefaultBodyLimit;
 use std::sync::Arc;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing::{info, error, warn};
 use anyhow;
-use sqlx::Column;
 use clap::{Parser, Subcommand};
 
 use readur::{config::Config, db::Database, AppState, *};
@@ -487,7 +482,7 @@ async fn main() -> anyhow::Result<()> {
         .build()?;
         
     // Create dedicated runtime for database-heavy operations
-    let db_runtime = tokio::runtime::Builder::new_multi_thread()
+    let _db_runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)  // Dedicated threads for intensive DB operations
         .thread_name("readur-db")
         .enable_all()

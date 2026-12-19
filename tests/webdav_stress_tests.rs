@@ -127,7 +127,7 @@ impl MockWebDAVServer {
     /// Create a realistic test directory structure in the in-memory filesystem
     async fn create_test_structure(memfs: &MemFs) -> Result<()> {
         use dav_server::davpath::DavPath;
-        use dav_server::fs::{DavFile, DavFileSystem, OpenOptions};
+        use dav_server::fs::{DavFileSystem, OpenOptions};
         use bytes::Bytes;
 
         // Define the directory structure matching our test paths
@@ -372,7 +372,7 @@ impl CircuitBreaker {
 }
 
 #[derive(Debug)]
-enum CircuitBreakerError<E> {
+pub enum CircuitBreakerError<E> {
     CircuitOpen,
     OperationFailed(E),
 }
@@ -491,14 +491,6 @@ pub enum StressLevel {
 }
 
 impl StressLevel {
-    fn max_depth(&self) -> usize {
-        match self {
-            StressLevel::Light => 5,
-            StressLevel::Medium => 10,
-            StressLevel::Heavy => 15,
-            StressLevel::Extreme => 25,
-        }
-    }
     
     fn concurrent_operations(&self) -> usize {
         match self {
@@ -1779,6 +1771,7 @@ async fn test_edge_case_handling() -> Result<()> {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 enum EdgeCaseTestResult {
     Success {
         files_found: usize,

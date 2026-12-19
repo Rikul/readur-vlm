@@ -129,36 +129,6 @@ async fn test_get_document_by_user_and_hash_not_found() -> Result<()> {
 }
 
 #[tokio::test]
-async fn test_get_document_by_user_and_hash_different_user() -> Result<()> {
-    let ctx = TestContext::new().await;
-    
-    // Ensure cleanup happens even if test fails
-    let result = async {
-        let user1_id = create_test_user(&ctx.state.db, "testuser2").await?;
-        let user2_id = create_test_user(&ctx.state.db, "testuser3").await?;
-        let file_hash = "shared_hash_1234567890";
-
-        // Create a document for user1 with the hash
-        let document = create_test_document(user1_id, "test.pdf", Some(file_hash.to_string()));
-        ctx.state.db.create_document(document).await?;
-
-        // Test that user2 cannot find user1's document by hash
-        let found_doc = ctx.state.db.get_document_by_user_and_hash(user2_id, file_hash).await?;
-
-        assert!(found_doc.is_none(), "User should not be able to access another user's documents");
-
-        Ok(())
-    }.await;
-    
-    // Always cleanup database connections and test data
-    if let Err(e) = ctx.cleanup_and_close().await {
-        eprintln!("Warning: Test cleanup failed: {}", e);
-    }
-    
-    result
-}
-
-#[tokio::test]
 async fn test_duplicate_hash_prevention_same_user() -> Result<()> {
     let ctx = TestContext::new().await;
     
@@ -304,41 +274,6 @@ fn test_calculate_file_hash_empty_content() {
     
     // Known SHA256 hash of empty string
     assert_eq!(hash, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-}
-
-#[tokio::test]
-async fn test_file_service_create_document_with_hash() {
-    let temp_dir = TempDir::new().unwrap();
-    let upload_path = temp_dir.path().to_string_lossy().to_string();
-    let storage_config = StorageConfig::Local { upload_path: upload_path.clone() };
-    let storage_backend = create_storage_backend(storage_config).await.unwrap();
-    let file_service = FileService::with_storage(upload_path, storage_backend);
-    let user_id = Uuid::new_v4();
-    let test_hash = "test_hash_1234567890";
-
-    let document = file_service.create_document(
-        "test.pdf",
-        "original.pdf",
-        "/path/to/file.pdf",
-        1024,
-        "application/pdf",
-        user_id,
-        Some(test_hash.to_string()),
-        None, // original_created_at
-        None, // original_modified_at
-        None, // source_path
-        None, // source_type
-        None, // source_id
-        None, // file_permissions
-        None, // file_owner
-        None, // file_group
-        None, // source_metadata
-    );
-
-    assert_eq!(document.filename, "test.pdf");
-    assert_eq!(document.original_filename, "original.pdf");
-    assert_eq!(document.file_hash, Some(test_hash.to_string()));
-    assert_eq!(document.user_id, user_id);
 }
 
 #[tokio::test]

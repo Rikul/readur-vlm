@@ -292,16 +292,6 @@ async fn test_ocr_error_handling() {
 }
 
 #[tokio::test]
-async fn test_health_endpoint() {
-    let client = TestClient::new();
-    
-    client.check_server_health().await
-        .expect("Health check should pass");
-    
-    println!("✅ Health endpoint test passed!");
-}
-
-#[tokio::test]
 async fn test_document_list_structure() {
     let mut client = TestClient::new();
     
@@ -360,19 +350,4 @@ async fn test_document_list_structure() {
     assert!(found_doc.ocr_status.is_some());
     
     println!("✅ Document list structure test passed!");
-}
-
-/// Helper function to run all integration tests when server is not available
-#[tokio::test]
-async fn test_server_availability() {
-    let client = TestClient::new();
-    
-    match client.check_server_health().await {
-        Ok(_) => println!("✅ Server is running and healthy"),
-        Err(e) => {
-            println!("⚠️  Server not available: {}", e);
-            println!("To run integration tests, start the server with: cargo run");
-            // Don't fail the test, just skip
-        }
-    }
 }

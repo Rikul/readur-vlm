@@ -781,7 +781,7 @@ async fn test_data_visibility_boundaries() {
         .await;
     
     if let Ok(response) = search_response {
-        let status = response.status();
+        let _status = response.status();
         if let Ok(user1_search) = response.json::<Value>().await {
             if let Some(results) = user1_search["documents"].as_array() {
                 let user1_search_sees_user2 = results.iter().any(|doc| {
@@ -798,7 +798,7 @@ async fn test_data_visibility_boundaries() {
     println!("🔍 Testing API enumeration prevention...");
     
     // Try to access source with incremental IDs (if predictable)
-    let user1_source_id = user1_source["id"].as_str().unwrap();
+    let _user1_source_id = user1_source["id"].as_str().unwrap();
     let user2_source_id = user2_source["id"].as_str().unwrap();
     
     // User1 tries to access User2's source

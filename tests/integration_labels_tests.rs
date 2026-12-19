@@ -1,15 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use super::*;
     use anyhow::Result;
-    use axum::http::StatusCode;
-    use chrono::Utc;
-    use readur::models::UserRole;
-    use readur::routes::labels::{CreateLabel, Label, LabelAssignment, UpdateLabel};
+    use readur::routes::labels::{CreateLabel, Label, UpdateLabel};
     use readur::test_utils::{TestAuthHelper, TestContext};
-    use serde_json::json;
     use sqlx::Row;
-    use std::collections::HashMap;
     use uuid::Uuid;
 
     #[tokio::test]

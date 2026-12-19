@@ -7,17 +7,35 @@ use axum::{
 use tower::ServiceExt;
 use serde_json::{json, Value};
 use uuid::Uuid;
+use wiremock::{matchers::method, Mock, MockServer, ResponseTemplate};
 
 use readur::{
     models::*,
     routes,
     AppState,
-    config::Config,
     db::Database,
     test_helpers::create_test_config_with_db,
 };
 
-// Removed constant - will use environment variables instead
+/// A Nextcloud PROPFIND answer for /Documents holding one PDF.
+const DOCUMENTS_LISTING: &str = r#"<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/remote.php/dav/files/demo_user/Documents/</d:href>
+    <d:propstat><d:prop>
+      <d:getetag>"folder"</d:getetag>
+      <d:resourcetype><d:collection/></d:resourcetype>
+    </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/remote.php/dav/files/demo_user/Documents/report.pdf</d:href>
+    <d:propstat><d:prop>
+      <d:getetag>"file"</d:getetag>
+      <d:getcontentlength>10</d:getcontentlength>
+      <d:resourcetype/>
+    </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  </d:response>
+</d:multistatus>"#;
 
 fn create_empty_update_settings() -> UpdateSettings {
     UpdateSettings {
@@ -146,9 +164,13 @@ async fn create_test_user(state: &AppState) -> (User, String) {
 }
 
 async fn setup_webdav_settings(state: &AppState, user_id: Uuid) {
+    setup_webdav_settings_for(state, user_id, "https://demo.nextcloud.com").await;
+}
+
+async fn setup_webdav_settings_for(state: &AppState, user_id: Uuid, server_url: &str) {
     let update_settings = UpdateSettings {
         webdav_enabled: Some(true),
-        webdav_server_url: Some(Some("https://demo.nextcloud.com".to_string())),
+        webdav_server_url: Some(Some(server_url.to_string())),
         webdav_username: Some(Some("demo_user".to_string())),
         webdav_password: Some(Some("demo_password".to_string())),
         webdav_watch_folders: Some(vec!["/Documents".to_string()]),
@@ -213,8 +235,14 @@ async fn test_webdav_test_connection_endpoint() {
     let (app, state) = setup_test_app().await;
     let (_user, token) = create_test_user(&state).await;
 
+    let server = MockServer::start().await;
+    Mock::given(method("OPTIONS"))
+        .respond_with(ResponseTemplate::new(200).insert_header("dav", "1, 2"))
+        .mount(&server)
+        .await;
+
     let test_connection_request = json!({
-        "server_url": "https://demo.nextcloud.com",
+        "server_url": server.uri(),
         "username": "demo_user",
         "password": "demo_password",
         "server_type": "nextcloud"
@@ -228,32 +256,13 @@ async fn test_webdav_test_connection_endpoint() {
         .body(Body::from(test_connection_request.to_string()))
         .unwrap();
 
-    // Add timeout to prevent hanging on external network connections
-    let response = match tokio::time::timeout(
-        std::time::Duration::from_secs(10),
-        app.clone().oneshot(request)
-    ).await {
-        Ok(Ok(response)) => response,
-        Ok(Err(e)) => panic!("Request failed: {:?}", e),
-        Err(_) => {
-            // Timeout occurred - this is expected for external connections in tests
-            // Create a mock response for the test
-            return;
-        }
-    };
-    
-    // Note: This will likely fail with connection error since demo.nextcloud.com 
-    // may not accept these credentials, but we're testing the endpoint structure
-    assert!(
-        response.status() == StatusCode::OK || 
-        response.status() == StatusCode::INTERNAL_SERVER_ERROR
-    );
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let result: Value = serde_json::from_slice(&body).unwrap();
-    
-    // Should have a result structure even if connection fails
-    assert!(result.get("success").is_some());
+
+    assert_eq!(result["success"], json!(true), "{result}");
     assert!(result.get("message").is_some());
 }
 
@@ -262,8 +271,12 @@ async fn test_webdav_estimate_crawl_endpoint() {
     let (app, state) = setup_test_app().await;
     let (user, token) = create_test_user(&state).await;
     
-    // Setup WebDAV settings first
-    setup_webdav_settings(&state, user.id).await;
+    let server = MockServer::start().await;
+    Mock::given(method("PROPFIND"))
+        .respond_with(ResponseTemplate::new(207).set_body_string(DOCUMENTS_LISTING))
+        .mount(&server)
+        .await;
+    setup_webdav_settings_for(&state, user.id, &server.uri()).await;
 
     let crawl_request = json!({
         "folders": ["/Documents", "/Photos"]
@@ -277,33 +290,16 @@ async fn test_webdav_estimate_crawl_endpoint() {
         .body(Body::from(crawl_request.to_string()))
         .unwrap();
 
-    // Add timeout to prevent hanging on external network connections
-    let response = match tokio::time::timeout(
-        std::time::Duration::from_secs(10),
-        app.clone().oneshot(request)
-    ).await {
-        Ok(Ok(response)) => response,
-        Ok(Err(e)) => panic!("Request failed: {:?}", e),
-        Err(_) => {
-            // Timeout occurred - this is expected for external connections in tests
-            // Create a mock response for the test
-            return;
-        }
-    };
-    
-    // Even if WebDAV connection fails, should return estimate structure
-    assert!(
-        response.status() == StatusCode::OK ||
-        response.status() == StatusCode::INTERNAL_SERVER_ERROR
-    );
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let result: Value = serde_json::from_slice(&body).unwrap();
-    
-    // Should have crawl estimate structure
+
     assert!(result.get("folders").is_some());
-    assert!(result.get("total_files").is_some());
-    assert!(result.get("total_supported_files").is_some());
+    // An unreachable server also answers 200, with zeroes, so check the counts.
+    assert_eq!(result["total_files"], json!(1), "{result}");
+    assert_eq!(result["total_supported_files"], json!(1), "{result}");
 }
 
 #[tokio::test]

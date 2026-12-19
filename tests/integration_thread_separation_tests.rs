@@ -10,11 +10,10 @@
  * - Database connection pool separation
  */
 
-use std::sync::{Arc, Mutex, atomic::{AtomicU64, AtomicU32, Ordering}};
+use std::sync::{Arc, Mutex, atomic::{AtomicU32, Ordering}};
 use std::time::{Duration, Instant, SystemTime};
-use std::thread;
 use uuid::Uuid;
-use tokio::runtime::{Builder, Runtime};
+use tokio::runtime::Builder;
 use tokio::time::{sleep, timeout};
 
 /// Test runtime configuration and separation
@@ -182,6 +181,7 @@ impl DatabaseConnectionPool {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 struct DatabaseConnection {
     id: Uuid,
     pool_name: String,
@@ -215,6 +215,7 @@ fn test_performance_metrics_collection() {
     assert_eq!(sync_stats.total_files_successful, 140);
 }
 
+#[allow(dead_code)]
 struct PerformanceMetrics {
     ocr_operations: Arc<Mutex<Vec<OcrOperation>>>,
     sync_operations: Arc<Mutex<Vec<SyncOperation>>>,
@@ -280,6 +281,7 @@ impl PerformanceMetrics {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct OcrOperation {
     duration: Duration,
     success: bool,
@@ -287,6 +289,7 @@ struct OcrOperation {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct SyncOperation {
     duration: Duration,
     files_found: u32,
@@ -295,6 +298,7 @@ struct SyncOperation {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct MemorySample {
     heap_usage_mb: f64,
     stack_usage_mb: f64,
@@ -310,13 +314,6 @@ struct OcrStats {
 }
 
 impl OcrStats {
-    fn success_rate(&self) -> f64 {
-        if self.total_operations == 0 {
-            0.0
-        } else {
-            self.successful_operations as f64 / self.total_operations as f64
-        }
-    }
     
     fn average_duration(&self) -> Duration {
         if self.total_operations == 0 {
@@ -399,6 +396,7 @@ impl MemoryMonitor {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct MemoryUsage {
     heap_usage_mb: f64,
     rss_mb: f64,
@@ -473,6 +471,7 @@ impl CpuMonitor {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct CpuUsage {
     overall_percent: f64,
     user_percent: f64,
@@ -641,6 +640,7 @@ impl PerformanceTracker {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[allow(dead_code)]
 enum OperationType {
     Sync,
     Ocr,
@@ -648,6 +648,7 @@ enum OperationType {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct PerformanceOperation {
     duration: Duration,
     op_type: OperationType,
@@ -655,6 +656,7 @@ struct PerformanceOperation {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)]
 struct PerformanceDegradation {
     baseline_duration: Duration,
     current_duration: Duration,
@@ -738,6 +740,7 @@ async fn test_backpressure_handling() {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct Task {
     id: u32,
 }

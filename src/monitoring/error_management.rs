@@ -55,7 +55,6 @@ pub struct ErrorManager {
 struct ErrorSuppressionState {
     count: usize,
     last_occurrence: chrono::DateTime<chrono::Utc>,
-    suppressed_until: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl ErrorManager {
@@ -140,7 +139,6 @@ impl ErrorManager {
         let state = suppressions.entry(suppression_key.to_string()).or_insert(ErrorSuppressionState {
             count: 0,
             last_occurrence: now,
-            suppressed_until: None,
         });
         
         state.count += 1;

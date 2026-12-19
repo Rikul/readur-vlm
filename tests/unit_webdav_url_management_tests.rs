@@ -2,6 +2,7 @@ use readur::models::FileIngestionInfo;
 use readur::services::webdav::{WebDAVConfig, WebDAVService};
 
 #[test]
+#[allow(deprecated)]
 fn test_nextcloud_directory_path_handling() {
     let config = WebDAVConfig {
         server_url: "https://nas.example.com".to_string(),
@@ -41,11 +42,11 @@ fn test_nextcloud_directory_path_handling() {
     assert_eq!(processed.full_path, "/remote.php/dav/files/testuser/Photos/Subfolder/");
     
     // The legacy path field should also be set to relative path for backward compatibility
-    #[allow(deprecated)]
     assert_eq!(processed.path, "/Photos/Subfolder/");
 }
 
 #[test]
+#[allow(deprecated)]
 fn test_nextcloud_file_path_handling() {
     let config = WebDAVConfig {
         server_url: "https://nas.example.com".to_string(),
@@ -85,7 +86,6 @@ fn test_nextcloud_file_path_handling() {
     assert_eq!(processed.full_path, "/remote.php/dav/files/testuser/Photos/image.jpg");
     
     // The legacy path field should also be set to relative path for backward compatibility
-    #[allow(deprecated)]
     assert_eq!(processed.path, "/Photos/image.jpg");
 }
 

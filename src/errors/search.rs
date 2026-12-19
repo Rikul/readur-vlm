@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use thiserror::Error;
 
-use super::{AppError, ErrorCategory, ErrorSeverity, impl_into_response};
+use super::{AppError, ErrorCategory, ErrorSeverity};
 
 /// Errors related to search operations
 #[derive(Error, Debug)]
